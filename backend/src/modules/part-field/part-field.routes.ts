@@ -4,10 +4,12 @@ import { authenticateJWT, authorizeRoles } from '../../middleware/auth.middlewar
 import { validate } from '../../middleware/validate.middleware';
 import { createFieldSchema, updateFieldSchema } from './part-field.validation';
 
+const STAFF_ROLES = ['Admin', 'Manager', 'Mechanic', 'Accountant'];
+
 const router = Router();
 const controller = new PartFieldController();
 
-router.get('/:categoryId', authenticateJWT, controller.getByCategory);
+router.get('/:categoryId', authenticateJWT, authorizeRoles(...STAFF_ROLES), controller.getByCategory);
 
 router.post(
   '/',

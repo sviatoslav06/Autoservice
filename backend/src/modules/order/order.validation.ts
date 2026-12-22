@@ -7,7 +7,7 @@ export const createOrderSchema = z.object({
   clientId: z.number().int().positive().optional(),
   vehicleId: z.number().int().positive(),
   boxId: z.number().int().positive().optional(),
-  startTime: z.string().refine(isValidDateString, 'Invalid start time'),
+  startTime: z.string().refine(isValidDateString, 'Некоректна дата або час'),
   notes: z.string().max(1000).optional(),
   status: z.enum(['planned', 'in_progress']).optional(),
 
@@ -34,7 +34,8 @@ export const updateOrderSchema = z.object({
   clientId: z.number().int().positive().optional(),
   vehicleId: z.number().int().positive().optional(),
   boxId: z.number().int().positive().optional(),
-  startTime: z.string().refine(isValidDateString, 'Invalid start time').optional(),
+  workerId: z.number().int().positive().optional(),
+  startTime: z.string().refine(isValidDateString, 'Некоректна дата або час').optional(),
   notes: z.string().max(1000).optional(),
   status: z.enum(['planned', 'in_progress', 'ready_for_delivery']).optional()
 });

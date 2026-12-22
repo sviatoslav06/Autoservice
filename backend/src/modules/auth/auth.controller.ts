@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterDto, LoginDto } from './auth.types';
 import { AuthRequest } from '../../middleware/auth.middleware';
+import { HttpError } from '../../utils/http-error';
 
 const authService = new AuthService();
 
@@ -29,7 +30,7 @@ export class AuthController {
   async me(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) {
-        throw new Error('Unauthorized');
+        throw new HttpError(401, 'Потрібно увійти');
       }
 
       res.json(await authService.getCurrentUser(req.user.id));
@@ -41,10 +42,27 @@ export class AuthController {
   async updateMe(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) {
-        throw new Error('Unauthorized');
+        throw new HttpError(401, 'Потрібно увійти');
       }
 
       res.json(await authService.updateCurrentUser(req.user.id, req.body));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async changePassword(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.user) {
+        throw new HttpError(401, 'Потрібно увійти');
+      }
+
+      await authService.changePassword(
+        req.user.id,
+        req.body.currentPassword,
+        req.body.newPassword
+      );
+      res.json({ message: 'Пароль змінено' });
     } catch (error) {
       next(error);
     }

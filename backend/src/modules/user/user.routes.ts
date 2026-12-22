@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { UserController } from './user.controller';
 import { authenticateJWT, authorizeRoles } from '../../middleware/auth.middleware';
+import { validate } from '../../middleware/validate.middleware';
+import { createClientSchema, createUserSchema, updateUserSchema } from './user.validation';
 
 const router = Router();
 const controller = new UserController();
@@ -9,6 +11,7 @@ router.post(
   '/admin/users',
   authenticateJWT,
   authorizeRoles('Admin'),
+  validate(createUserSchema),
   controller.createUser
 );
 
@@ -30,6 +33,7 @@ router.put(
   '/admin/users/:id',
   authenticateJWT,
   authorizeRoles('Admin'),
+  validate(updateUserSchema),
   controller.updateUser
 );
 
@@ -44,6 +48,7 @@ router.post(
   '/clients',
   authenticateJWT,
   authorizeRoles('Admin', 'Manager'),
+  validate(createClientSchema),
   controller.createClient
 );
 

@@ -1,5 +1,7 @@
 import { Prisma, type OrderStatus, type PaymentMethod, type PaymentStatus } from '@prisma/client';
 import { prisma } from '../../config/db';
+import { HttpError } from '../../utils/http-error';
+import { parseDateRange } from '../../utils/date-range';
 
 interface AuthUser {
   id: number;
@@ -37,27 +39,6 @@ const isOrderStatus = (value: string | undefined): value is OrderStatus =>
   ORDER_STATUSES.includes(value as (typeof ORDER_STATUSES)[number]);
 
 export class PaymentService {
-  private parseDateRange(filters: PaymentFilters) {
-    const range: Prisma.DateTimeFilter = {};
-
-    if (filters.dateFrom) {
-      const from = new Date(filters.dateFrom);
-      if (!Number.isNaN(from.getTime())) {
-        range.gte = from;
-      }
-    }
-
-    if (filters.dateTo) {
-      const to = new Date(filters.dateTo);
-      if (!Number.isNaN(to.getTime())) {
-        to.setHours(23, 59, 59, 999);
-        range.lte = to;
-      }
-    }
-
-    return Object.keys(range).length ? range : undefined;
-  }
-
   private sumDecimal(values: Prisma.Decimal[]) {
     return values.reduce(
       (total, value) => total.plus(value),
@@ -66,6 +47,10 @@ export class PaymentService {
   }
 
   private resolvePaymentStatus(totalPaid: Prisma.Decimal, totalAmount: Prisma.Decimal) {
+    if (totalPaid.isZero()) {
+      return 'unpaid';
+    }
+
     if (totalPaid.greaterThanOrEqualTo(totalAmount)) {
       return 'paid';
     }
@@ -83,7 +68,7 @@ export class PaymentService {
     });
 
     if (!order) {
-      throw new Error('Order not found');
+      throw new HttpError(404, 'Замовлення не знайдено');
     }
 
     if (ORDER_ACCESS_ROLES.has(actor.role)) {
@@ -98,7 +83,7 @@ export class PaymentService {
       return order;
     }
 
-    throw new Error('Access denied');
+    throw new HttpError(403, 'Недостатньо прав для цієї дії');
   }
 
   private enrichOrderFinancials<
@@ -130,18 +115,16 @@ export class PaymentService {
       });
 
       if (!order) {
-        throw new Error('Order not found');
+        throw new HttpError(404, 'Замовлення не знайдено');
       }
 
-      const client = await tx.client.findUnique({
-        where: { userId: actor.id }
-      });
+      // Оплату підтверджує лише працівник, який отримав гроші.
+      if (!ORDER_ACCESS_ROLES.has(actor.role)) {
+        throw new HttpError(403, 'Недостатньо прав для цієї дії');
+      }
 
-      const canAccess =
-        ORDER_ACCESS_ROLES.has(actor.role) || (actor.role === 'Client' && client?.id === order.clientId);
-
-      if (!canAccess) {
-        throw new Error('Access denied');
+      if (order.status === 'canceled') {
+        throw new HttpError(409, 'Не можна прийняти оплату за скасоване замовлення');
       }
 
       const amount = new Prisma.Decimal(data.amount);
@@ -153,18 +136,21 @@ export class PaymentService {
       const outstandingAmount = order.totalAmount.minus(paidAmount);
 
       if (amount.greaterThan(outstandingAmount)) {
-        throw new Error('Payment amount exceeds outstanding balance');
+        throw new HttpError(409, 'Сума більша за залишок до сплати');
       }
 
       return tx.payment.create({
         data: {
           orderId,
           amount,
-        paymentMethod: data.paymentMethod as PaymentMethod,
-        paymentDate: data.paymentDate ? new Date(data.paymentDate) : new Date(),
-        status: 'completed' as PaymentStatus
-      }
+          paymentMethod: data.paymentMethod as PaymentMethod,
+          paymentDate: data.paymentDate ? new Date(data.paymentDate) : new Date(),
+          status: 'completed' as PaymentStatus
+        }
       });
+    }, {
+      // Дві одночасні оплати не мають перевищити суму замовлення.
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable
     });
   }
 
@@ -178,7 +164,7 @@ export class PaymentService {
   }
 
   async getAll(filters: PaymentFilters = {}) {
-    const paymentDate = this.parseDateRange(filters);
+    const paymentDate = parseDateRange(filters);
     const paymentMethod = filters.paymentMethod;
     const status = filters.status;
 
@@ -219,7 +205,7 @@ export class PaymentService {
   }
 
   async getFinancialOrders(filters: PaymentFilters = {}) {
-    const orderDate = this.parseDateRange(filters);
+    const orderDate = parseDateRange(filters);
     const status = filters.status;
     const paymentMethod = filters.paymentMethod;
     const orders = await prisma.order.findMany({
@@ -283,7 +269,9 @@ export class PaymentService {
 
     const financialOrders = await this.getFinancialOrders(filters);
     const outstandingAmount = this.sumDecimal(
-      financialOrders.map((order) => order.outstandingAmount)
+      financialOrders
+        .filter((order) => order.status !== 'canceled')
+        .map((order) => order.outstandingAmount)
     );
 
     return {
@@ -296,7 +284,9 @@ export class PaymentService {
       partiallyPaidOrdersCount: financialOrders.filter(
         (order) => order.paymentStatus === 'partially_paid'
       ).length,
-      unpaidOrdersCount: financialOrders.filter((order) => order.paymentStatus === 'unpaid').length
+      unpaidOrdersCount: financialOrders.filter(
+        (order) => order.paymentStatus === 'unpaid' && order.status !== 'canceled'
+      ).length
     };
   }
 }

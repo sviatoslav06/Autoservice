@@ -1,4 +1,5 @@
 import { prisma } from '../../config/db';
+import { HttpError } from '../../utils/http-error';
 
 export class PartCategoryService {
 
@@ -26,7 +27,7 @@ export class PartCategoryService {
     ]);
 
     if (partsCount > 0 || fieldsCount > 0) {
-      throw new Error('Cannot delete category with linked parts or fields');
+      throw new HttpError(409, 'Не можна видалити категорію, у якій є деталі або поля');
     }
 
     return prisma.partCategory.delete({

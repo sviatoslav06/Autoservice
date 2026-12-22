@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/db';
 import { CreateClientByManagerDto, CreateUserDto } from './user.dto';
+import { HttpError } from '../../utils/http-error';
 
 const WORKER_ROLES = new Set(['Mechanic', 'Manager']);
 
@@ -10,33 +11,6 @@ export class UserService {
   private createGeneratedClientEmail(phone?: string) {
     const normalizedPhone = phone?.replace(/\D/g, '') || Date.now().toString();
     return `client-${normalizedPhone}-${crypto.randomInt(1000, 9999)}@autoservice.local`;
-  }
-
-  private normalizeUsername(value: string) {
-    const normalized = value
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9._-]/g, '');
-
-    return normalized || `client-${Date.now()}`;
-  }
-
-  private async createUniqueUsername(baseUsername: string) {
-    const base = this.normalizeUsername(baseUsername);
-
-    for (let attempt = 0; attempt < 25; attempt += 1) {
-      const candidate = attempt === 0 ? base : `${base}-${attempt + 1}`;
-      const existing = await prisma.user.findUnique({
-        where: { username: candidate }
-      });
-
-      if (!existing) {
-        return candidate;
-      }
-    }
-
-    return `${base}-${crypto.randomInt(1000, 9999)}`;
   }
 
   private async ensureUniqueUserFields(
@@ -50,11 +24,11 @@ export class UserService {
     ]);
 
     if (emailOwner && emailOwner.id !== excludeUserId) {
-      throw new Error('User with this email already exists');
+      throw new HttpError(409, 'Цей email уже використовується');
     }
 
     if (phoneOwner && phoneOwner.id !== excludeUserId) {
-      throw new Error('User with this phone already exists');
+      throw new HttpError(409, 'Цей номер телефону вже використовується');
     }
   }
 
@@ -80,7 +54,7 @@ export class UserService {
         });
 
         if (assignmentsCount > 0) {
-          throw new Error('Cannot convert worker with assigned order services to client');
+          throw new HttpError(409, 'Не можна зробити клієнтом працівника, за яким закріплені роботи');
         }
 
         await tx.worker.delete({ where: { userId } });
@@ -96,7 +70,7 @@ export class UserService {
       ]);
 
       if (vehiclesCount > 0 || ordersCount > 0) {
-        throw new Error('Cannot change client role while vehicles or orders still exist');
+        throw new HttpError(409, 'Не можна змінити роль клієнта, у якого є авто або замовлення');
       }
 
       await tx.client.delete({ where: { userId } });
@@ -128,7 +102,7 @@ export class UserService {
       });
 
       if (assignmentsCount > 0) {
-        throw new Error('Cannot remove worker profile while order assignments still exist');
+        throw new HttpError(409, 'Не можна змінити роль працівника, за яким закріплені роботи');
       }
 
       await tx.worker.delete({ where: { userId } });
@@ -182,12 +156,13 @@ export class UserService {
     });
 
     if (!existingUser) {
-      throw new Error('User not found');
+      throw new HttpError(404, 'Користувача не знайдено');
     }
 
     const nextEmail = data.email ?? existingUser.email;
     const nextPhone = data.phone ?? existingUser.phone ?? undefined;
     await this.ensureUniqueUserFields(nextEmail, nextPhone, id);
+    const passwordHash = data.password ? await bcrypt.hash(data.password, 12) : undefined;
 
     return prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
@@ -196,7 +171,8 @@ export class UserService {
           username: data.username,
           email: data.email,
           phone: data.phone,
-          role: data.role
+          role: data.role,
+          passwordHash
         }
       });
 
@@ -229,7 +205,7 @@ export class UserService {
     });
 
     if (!user) {
-      throw new Error('User not found');
+      throw new HttpError(404, 'Користувача не знайдено');
     }
 
     if (user.client) {
@@ -239,7 +215,7 @@ export class UserService {
       ]);
 
       if (vehiclesCount > 0 || ordersCount > 0) {
-        throw new Error('Cannot delete client with linked vehicles or orders');
+        throw new HttpError(409, 'Не можна видалити клієнта, у якого є авто або замовлення');
       }
     }
 
@@ -249,7 +225,7 @@ export class UserService {
       });
 
       if (assignmentsCount > 0) {
-        throw new Error('Cannot delete worker with linked order assignments');
+        throw new HttpError(409, 'Не можна видалити працівника, за яким закріплені роботи');
       }
     }
 
@@ -263,7 +239,6 @@ export class UserService {
   async createClientByManager(data: CreateClientByManagerDto) {
     const email = data.email ?? this.createGeneratedClientEmail(data.phone);
     await this.ensureUniqueUserFields(email, data.phone);
-    const username = await this.createUniqueUsername(data.username);
 
     const temporaryPassword = crypto.randomBytes(8).toString('hex');
     const passwordHash = await bcrypt.hash(temporaryPassword, 12);
@@ -271,7 +246,7 @@ export class UserService {
     return prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
-          username,
+          username: data.username.trim(),
           email,
           passwordHash,
           phone: data.phone,
@@ -344,7 +319,7 @@ export class UserService {
     });
 
     if (!user) {
-      throw new Error('Client not found');
+      throw new HttpError(404, 'Клієнта не знайдено');
     }
 
     return user;

@@ -1,12 +1,6 @@
-import { type BoxStatus, type OrderStatus } from '@prisma/client';
+import { type BoxStatus } from '@prisma/client';
 import { prisma } from '../../config/db';
-
-const BOX_BLOCKING_ORDER_STATUSES: OrderStatus[] = [
-  'planned',
-  'in_progress',
-  'ready_for_delivery',
-  'completed'
-];
+import { BOX_BLOCKING_ORDER_STATUSES, peakOccupancy } from '../../utils/box-availability';
 
 const BOX_STATUSES = ['free', 'busy', 'maintenance'] as const;
 
@@ -73,64 +67,47 @@ export class BoxService {
     if (!startTime || Number.isNaN(startTime.getTime())) {
       return boxes.map((box) => ({
         ...box,
-        isAvailable: true
+        isAvailable: box.status !== 'maintenance'
       }));
     }
 
-    const dayStart = new Date(startTime);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(startTime);
-    dayEnd.setHours(23, 59, 59, 999);
-
-    const busyOrders = await prisma.order.findMany({
+    const durationMinutes = Math.max(1, filters?.durationMinutes ?? 60);
+    const requestedEnd = new Date(startTime.getTime() + durationMinutes * 60_000);
+    const orders = await prisma.order.findMany({
       where: {
         boxId: { in: boxes.map((box) => box.id) },
         status: { in: BOX_BLOCKING_ORDER_STATUSES },
-        startTime: {
-          gte: dayStart,
-          lte: dayEnd
-        },
+        startTime: { lt: requestedEnd },
         ...(typeof filters?.excludeOrderId === 'number'
           ? { id: { not: filters.excludeOrderId } }
           : {})
       },
-      select: {
-        boxId: true
-      }
+      select: { boxId: true, startTime: true, totalDurationMinutes: true }
     });
-
-    const busyByBox = new Map<number, number>();
-
-    for (const order of busyOrders) {
-      busyByBox.set(order.boxId, (busyByBox.get(order.boxId) ?? 0) + 1);
-    }
 
     return boxes
       .map((box) => {
-        const occupied = busyByBox.get(box.id) ?? 0;
-        const load = box.capacity > 0 ? occupied / box.capacity : 1;
+        const occupied = peakOccupancy(
+          orders.filter((order) => order.boxId === box.id),
+          startTime,
+          durationMinutes
+        );
 
         return {
-          ...box,
-          isAvailable: occupied < box.capacity,
-          _load: load
+          box: {
+            ...box,
+            isAvailable: box.status !== 'maintenance' && occupied < box.capacity
+          },
+          load: occupied / box.capacity
         };
       })
-      .sort((left, right) => {
-        if (left.isAvailable !== right.isAvailable) {
-          return left.isAvailable ? -1 : 1;
-        }
-
-        if (left._load !== right._load) {
-          return left._load - right._load;
-        }
-
-        if (left.capacity !== right.capacity) {
-          return right.capacity - left.capacity;
-        }
-
-        return left.id - right.id;
-      })
-      .map(({ _load, ...box }) => box);
+      .sort(
+        (left, right) =>
+          Number(right.box.isAvailable) - Number(left.box.isAvailable) ||
+          left.load - right.load ||
+          right.box.capacity - left.box.capacity ||
+          left.box.id - right.box.id
+      )
+      .map(({ box }) => box);
   }
 }

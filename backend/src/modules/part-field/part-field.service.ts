@@ -1,4 +1,5 @@
 import { prisma } from '../../config/db';
+import { HttpError } from '../../utils/http-error';
 
 export class PartFieldService {
 
@@ -8,7 +9,7 @@ export class PartFieldService {
     });
 
     if (!category) {
-      throw new Error('Category not found');
+      throw new HttpError(404, 'Категорію не знайдено');
     }
 
     return prisma.partCategoryField.create({ data });
@@ -27,7 +28,7 @@ export class PartFieldService {
       });
 
       if (!category) {
-        throw new Error('Category not found');
+        throw new HttpError(404, 'Категорію не знайдено');
       }
     }
 
@@ -43,7 +44,7 @@ export class PartFieldService {
     });
 
     if (usageCount > 0) {
-      throw new Error('Cannot delete field that is already used by parts');
+      throw new HttpError(409, 'Не можна видалити поле, яке вже заповнене в деталях');
     }
 
     return prisma.partCategoryField.delete({

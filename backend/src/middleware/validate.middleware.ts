@@ -1,20 +1,20 @@
 import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 
-export const validate = (schema: any) => {
+z.config(z.locales.uk());
+
+export const validate = (schema: z.ZodType) => {
   return (req: Request, res: Response, next: NextFunction) => {
-    try {
-      schema.parse(req.body);
-      next();
-    } catch (error: any) {
-      const message =
-        error?.issues?.[0]?.message ||
-        error?.errors?.[0]?.message ||
-        error?.message ||
-        'Validation error';
+    const result = schema.safeParse(req.body);
 
+    if (!result.success) {
       return res.status(400).json({
-        message,
+        message: result.error.issues[0]?.message ?? 'Некоректні дані'
       });
     }
+
+    // Далі йдуть лише поля зі схеми: зайве з тіла запиту до бази не потрапить.
+    req.body = result.data;
+    next();
   };
 };

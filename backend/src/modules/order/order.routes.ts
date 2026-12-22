@@ -123,7 +123,7 @@ router.post(
 router.delete(
   '/:id',
   authenticateJWT,
-  authorizeRoles('Client', 'Manager', 'Admin'),
+  authorizeRoles('Manager', 'Admin'),
   controller.delete
 );
 
