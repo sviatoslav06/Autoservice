@@ -1,7 +1,12 @@
 import { prisma } from '../../config/db';
 
+const DETAILS_ROLES = new Set(['Admin', 'Manager', 'Accountant']);
+
 export class WorkerService {
-  async getMechanics() {
+  /** Ставку й контакти бачать лише ті, хто керує сервісом. */
+  async getMechanics(viewerRole: string) {
+    const canSeeDetails = DETAILS_ROLES.has(viewerRole);
+
     return prisma.worker.findMany({
       where: {
         position: 'Mechanic',
@@ -9,13 +14,13 @@ export class WorkerService {
       select: {
         id: true,
         position: true,
-        hourlyRate: true,
+        hourlyRate: canSeeDetails,
         user: {
           select: {
             id: true,
             username: true,
-            email: true,
-            phone: true,
+            email: canSeeDetails,
+            phone: canSeeDetails,
           },
         },
       },
@@ -25,12 +30,12 @@ export class WorkerService {
     });
   }
 
-  async getAvailableMechanics(filters?: {
+  async getAvailableMechanics(viewerRole: string, filters?: {
     startTime?: Date;
     durationMinutes?: number;
     excludeOrderId?: number;
   }) {
-    const mechanics = await this.getMechanics();
+    const mechanics = await this.getMechanics(viewerRole);
 
     if (!filters?.startTime || !filters.durationMinutes || Number.isNaN(filters.startTime.getTime())) {
       return mechanics.map((mechanic) => ({

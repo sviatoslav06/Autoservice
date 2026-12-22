@@ -1,4 +1,5 @@
 import { prisma } from '../../config/db';
+import { HttpError } from '../../utils/http-error';
 
 interface AuthUser {
   id: number;
@@ -12,7 +13,7 @@ export class VehicleService {
       where: { userId }
     });
 
-    if (!client) throw new Error('Client not found');
+    if (!client) throw new HttpError(404, 'Клієнта не знайдено');
 
     return client.id;
   }
@@ -23,7 +24,7 @@ export class VehicleService {
     });
 
     if (!client) {
-      throw new Error('Client not found');
+      throw new HttpError(404, 'Клієнта не знайдено');
     }
 
     return client;
@@ -36,15 +37,16 @@ export class VehicleService {
         : data.clientId;
 
     if (!clientId) {
-      throw new Error('Client id is required');
+      throw new HttpError(400, 'Оберіть клієнта');
     }
 
     await this.ensureClientExists(clientId);
 
     return prisma.vehicle.create({
       data: {
-        clientId,
         ...data,
+        // Останнім, щоб клієнт не міг записати авто на іншого власника.
+        clientId
       }
     });
   }
@@ -73,7 +75,7 @@ export class VehicleService {
       });
 
       if (!vehicle) {
-        throw new Error('Vehicle not found');
+        throw new HttpError(404, 'Авто не знайдено');
       }
 
       return vehicle;
@@ -89,7 +91,7 @@ export class VehicleService {
     });
 
     if (!vehicle) {
-      throw new Error('Vehicle not found or access denied');
+      throw new HttpError(404, 'Авто не знайдено');
     }
 
     return vehicle;
@@ -113,7 +115,7 @@ export class VehicleService {
     });
 
     if (!vehicle) {
-      throw new Error('Access denied');
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
     }
 
     return prisma.vehicle.update({
@@ -139,7 +141,7 @@ export class VehicleService {
     });
 
     if (!vehicle) {
-      throw new Error('Access denied');
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
     }
 
     return prisma.vehicle.delete({

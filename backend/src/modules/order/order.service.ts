@@ -1,5 +1,8 @@
-import { Prisma, type OrderStatus } from '@prisma/client';
+import { Prisma, type OrderStatus, type PaymentStatus } from '@prisma/client';
 import { prisma } from '../../config/db';
+import { HttpError } from '../../utils/http-error';
+import { parseDateRange } from '../../utils/date-range';
+import { BOX_BLOCKING_ORDER_STATUSES, peakOccupancy } from '../../utils/box-availability';
 
 interface AuthUser {
   id: number;
@@ -67,6 +70,7 @@ interface UpdateOrderInput {
   clientId?: number;
   vehicleId?: number;
   boxId?: number;
+  workerId?: number;
   startTime?: string;
   notes?: string;
   status?: 'planned' | 'in_progress' | 'ready_for_delivery';
@@ -87,8 +91,8 @@ interface AddOrderServiceInput {
 }
 
 interface UpdateOrderServiceInput {
-  actualDurationMinutes?: number;
-  actualCost?: number;
+  actualDurationMinutes?: number | null;
+  actualCost?: number | null;
   workerId?: number;
 }
 
@@ -106,13 +110,6 @@ interface OrderFilters {
 const STAFF_ROLES = new Set(['Admin', 'Manager', 'Accountant']);
 const MANAGEMENT_ROLES = new Set(['Admin', 'Manager']);
 const ACTIVE_ORDER_STATUSES: OrderStatus[] = ['planned', 'in_progress', 'ready_for_delivery'];
-const BOX_BLOCKING_ORDER_STATUSES: OrderStatus[] = [
-  'planned',
-  'in_progress',
-  'ready_for_delivery',
-  'completed'
-];
-
 const isOrderStatus = (value: string | undefined): value is OrderStatus =>
   value === 'planned' ||
   value === 'in_progress' ||
@@ -139,13 +136,15 @@ export class OrderService {
     orderServices: {
       include: {
         service: true,
+        // Без погодинної ставки: замовлення бачать і клієнти.
         worker: {
-          include: {
+          select: {
+            id: true,
+            position: true,
             user: {
               select: {
                 id: true,
-                username: true,
-                email: true
+                username: true
               }
             }
           }
@@ -166,7 +165,7 @@ export class OrderService {
     });
 
     if (!client) {
-      throw new Error('Client not found');
+      throw new HttpError(404, 'Клієнта не знайдено');
     }
 
     return client.id;
@@ -178,36 +177,15 @@ export class OrderService {
     });
 
     if (!worker) {
-      throw new Error('Worker not found');
+      throw new HttpError(404, 'Профіль працівника не знайдено');
     }
 
     return worker;
   }
 
-  private parseDateRange(filters: OrderFilters) {
-    const range: Prisma.DateTimeFilter = {};
-
-    if (filters.dateFrom) {
-      const from = new Date(filters.dateFrom);
-      if (!Number.isNaN(from.getTime())) {
-        range.gte = from;
-      }
-    }
-
-    if (filters.dateTo) {
-      const to = new Date(filters.dateTo);
-      if (!Number.isNaN(to.getTime())) {
-        to.setHours(23, 59, 59, 999);
-        range.lte = to;
-      }
-    }
-
-    return Object.keys(range).length ? range : undefined;
-  }
-
   private buildWhere(filters: OrderFilters): Prisma.OrderWhereInput {
     const where: Prisma.OrderWhereInput = {};
-    const orderDateRange = this.parseDateRange(filters);
+    const orderDateRange = parseDateRange(filters);
     const status = filters.status;
 
     if (isOrderStatus(status)) {
@@ -249,6 +227,10 @@ export class OrderService {
   }
 
   private resolvePaymentStatus(totalPaid: Prisma.Decimal, totalAmount: Prisma.Decimal) {
+    if (totalPaid.isZero()) {
+      return 'unpaid';
+    }
+
     if (totalPaid.greaterThanOrEqualTo(totalAmount)) {
       return 'paid';
     }
@@ -261,9 +243,16 @@ export class OrderService {
   }
 
   private enrichOrderWithPaymentStatus<
-    T extends { payments: Array<{ amount: Prisma.Decimal }>; totalAmount: Prisma.Decimal }
+    T extends {
+      payments: Array<{ amount: Prisma.Decimal; status: PaymentStatus }>;
+      totalAmount: Prisma.Decimal;
+    }
   >(order: T) {
-    const totalPaid = this.sumDecimal(order.payments.map((payment) => payment.amount));
+    const totalPaid = this.sumDecimal(
+      order.payments
+        .filter((payment) => payment.status === 'completed')
+        .map((payment) => payment.amount)
+    );
 
     return {
       ...order,
@@ -295,8 +284,38 @@ export class OrderService {
     });
 
     if (!vehicle) {
-      throw new Error('Vehicle not found or access denied');
+      throw new HttpError(404, 'Авто не знайдено');
     }
+  }
+
+  private async getBoxOccupancy(
+    tx: Prisma.TransactionClient,
+    boxIds: number[],
+    startTime: Date,
+    durationMinutes: number,
+    excludeOrderId?: number
+  ) {
+    const requestedEnd = new Date(startTime.getTime() + durationMinutes * 60_000);
+    const orders = await tx.order.findMany({
+      where: {
+        boxId: { in: boxIds },
+        status: { in: BOX_BLOCKING_ORDER_STATUSES },
+        startTime: { lt: requestedEnd },
+        ...(excludeOrderId ? { id: { not: excludeOrderId } } : {})
+      },
+      select: { boxId: true, startTime: true, totalDurationMinutes: true }
+    });
+
+    return new Map(
+      boxIds.map((boxId) => [
+        boxId,
+        peakOccupancy(
+          orders.filter((order) => order.boxId === boxId),
+          startTime,
+          durationMinutes
+        )
+      ])
+    );
   }
 
   private async ensureBoxAvailable(
@@ -306,81 +325,27 @@ export class OrderService {
     durationMinutes: number,
     excludeOrderId?: number
   ) {
-    const box = await tx.box.findUnique({
-      where: { id: boxId },
-      select: {
-        id: true,
-        capacity: true
-      }
-    });
+    const box = await tx.box.findUnique({ where: { id: boxId } });
 
     if (!box) {
-      throw new Error('Box not found');
+      throw new HttpError(404, 'Бокс не знайдено');
     }
 
-    const dayStart = new Date(startTime);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(startTime);
-    dayEnd.setHours(23, 59, 59, 999);
-
-    const dayOrders = await tx.order.findMany({
-      where: {
-        boxId,
-        status: { in: BOX_BLOCKING_ORDER_STATUSES },
-        startTime: {
-          gte: dayStart,
-          lte: dayEnd
-        },
-        ...(excludeOrderId ? { id: { not: excludeOrderId } } : {})
-      },
-      select: {
-        id: true
-      }
-    });
-
-    const occupiedSlots = dayOrders.length;
-
-    if (occupiedSlots >= box.capacity) {
-      throw new Error('Selected box capacity is exceeded for this day');
+    if (box.status === 'maintenance') {
+      throw new HttpError(409, 'Бокс на обслуговуванні');
     }
 
-    // The original project referenced a DB procedure here, but the current
-    // schema/migrations do not define it. Availability is already enforced by
-    // the overlap checks above, so we keep the reservation logic in application
-    // code instead of depending on a missing database function.
-  }
+    const occupancy = await this.getBoxOccupancy(
+      tx,
+      [boxId],
+      startTime,
+      durationMinutes,
+      excludeOrderId
+    );
 
-  private async tryReserveBoxWithProcedure(
-    boxId: number,
-    startTime: Date,
-    durationMinutes: number,
-    excludeOrderId?: number
-  ) {
-    try {
-      await prisma.$executeRaw`
-        SELECT "PROC_reserve_box_and_time"(
-          ${boxId},
-          ${startTime},
-          ${durationMinutes},
-          ${excludeOrderId ?? null}
-        )
-      `;
-      return true;
-    } catch {
-      return false;
+    if ((occupancy.get(boxId) ?? 0) >= box.capacity) {
+      throw new HttpError(409, 'Бокс зайнятий у цей час');
     }
-  }
-
-  private hasTimeConflict(
-    startTime: Date,
-    durationMinutes: number,
-    otherStartTime: Date,
-    otherDurationMinutes: number
-  ) {
-    const requestedEnd = new Date(startTime.getTime() + durationMinutes * 60_000);
-    const otherEnd = new Date(otherStartTime.getTime() + otherDurationMinutes * 60_000);
-
-    return startTime < otherEnd && requestedEnd > otherStartTime;
   }
 
   private async findAvailableBox(
@@ -388,67 +353,29 @@ export class OrderService {
     startTime: Date,
     durationMinutes: number
   ): Promise<number> {
-    // Беремо всі бокси та рахуємо фактичне завантаження у вибраному проміжку часу.
-    const allBoxes = await tx.box.findMany({
-      orderBy: { id: 'asc' },
-      select: {
-        id: true,
-        capacity: true
-      }
+    const boxes = await tx.box.findMany({
+      where: { status: { not: 'maintenance' } },
+      orderBy: { id: 'asc' }
     });
+    const occupancy = await this.getBoxOccupancy(
+      tx,
+      boxes.map((box) => box.id),
+      startTime,
+      durationMinutes
+    );
+    const load = (box: { id: number; capacity: number }) =>
+      (occupancy.get(box.id) ?? 0) / box.capacity;
 
-    const boxIds = allBoxes.map((box) => box.id);
-    const dayStart = new Date(startTime);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(startTime);
-    dayEnd.setHours(23, 59, 59, 999);
+    // Спершу найменш завантажений бокс, а за рівного навантаження — більший.
+    const [best] = boxes
+      .filter((box) => load(box) < 1)
+      .sort((left, right) => load(left) - load(right) || right.capacity - left.capacity);
 
-    const boxOrders = await tx.order.findMany({
-      where: {
-        boxId: { in: boxIds },
-        status: { in: BOX_BLOCKING_ORDER_STATUSES },
-        startTime: {
-          gte: dayStart,
-          lte: dayEnd
-        }
-      },
-      select: {
-        boxId: true
-      }
-    });
-
-    const occupiedByBox = new Map<number, number>();
-
-    for (const order of boxOrders) {
-      occupiedByBox.set(order.boxId, (occupiedByBox.get(order.boxId) ?? 0) + 1);
+    if (!best) {
+      throw new HttpError(409, 'Немає вільних боксів на вказаний час');
     }
 
-    const orderedBoxes = [...allBoxes].sort((left, right) => {
-      const leftOccupied = occupiedByBox.get(left.id) ?? 0;
-      const rightOccupied = occupiedByBox.get(right.id) ?? 0;
-      const leftLoad = left.capacity > 0 ? leftOccupied / left.capacity : 1;
-      const rightLoad = right.capacity > 0 ? rightOccupied / right.capacity : 1;
-
-      if (leftLoad !== rightLoad) {
-        return leftLoad - rightLoad;
-      }
-
-      if (left.capacity !== right.capacity) {
-        return right.capacity - left.capacity;
-      }
-
-      return left.id - right.id;
-    });
-
-    for (const box of orderedBoxes) {
-      const occupiedSlots = occupiedByBox.get(box.id) ?? 0;
-
-      if (occupiedSlots < box.capacity) {
-        return box.id;
-      }
-    }
-
-    throw new Error('Немає вільних боксів на вказаний час');
+    return best.id;
   }
 
   private async ensureWorkersAvailable(
@@ -465,12 +392,12 @@ export class OrderService {
     });
 
     if (workers.length !== workerIds.length) {
-      throw new Error('One or more workers were not found');
+      throw new HttpError(404, 'Механіка не знайдено');
     }
 
     const invalidWorker = workers.find((worker) => worker.position !== 'Mechanic');
     if (invalidWorker) {
-      throw new Error('Only mechanics can be assigned to order services');
+      throw new HttpError(400, 'Призначити можна лише механіка');
     }
 
     const requestedEnd = new Date(startTime.getTime() + durationMinutes * 60_000);
@@ -502,7 +429,7 @@ export class OrderService {
     });
 
     if (busyWorker) {
-      throw new Error('One of the selected mechanics is already booked for this time');
+      throw new HttpError(409, 'Механік уже зайнятий у цей час');
     }
   }
 
@@ -519,7 +446,7 @@ export class OrderService {
       return 'planned';
     }
 
-    throw new Error('Invalid initial order status');
+    throw new HttpError(400, 'Нове замовлення не може мати такий статус');
   }
 
   private async getServicesSnapshot(
@@ -532,7 +459,7 @@ export class OrderService {
     });
 
     if (serviceRecords.length !== serviceIds.length) {
-      throw new Error('One or more services were not found');
+      throw new HttpError(404, 'Одну з послуг не знайдено');
     }
 
     return serviceRecords;
@@ -563,11 +490,11 @@ export class OrderService {
       });
 
       if (!part) {
-        throw new Error('Part not found');
+        throw new HttpError(404, 'Деталь не знайдено');
       }
 
       if (part.stockQuantity < partInput.quantity) {
-        throw new Error(`Insufficient stock for part "${part.name}"`);
+        throw new HttpError(409, `Недостатньо на складі: ${part.name}`);
       }
 
       rows.push({
@@ -587,7 +514,7 @@ export class OrderService {
     });
 
     if (!order) {
-      throw new Error('Order not found');
+      throw new HttpError(404, 'Замовлення не знайдено');
     }
 
     return order;
@@ -688,7 +615,7 @@ export class OrderService {
     });
 
     if (!assignment) {
-      throw new Error('Access denied');
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
     }
 
     return worker;
@@ -704,7 +631,7 @@ export class OrderService {
       return;
     }
 
-    throw new Error('Access denied');
+    throw new HttpError(403, 'Недостатньо прав для цієї дії');
   }
 
   private async ensureOrderMutable(orderId: number) {
@@ -713,14 +640,22 @@ export class OrderService {
     });
 
     if (!order) {
-      throw new Error('Order not found');
+      throw new HttpError(404, 'Замовлення не знайдено');
     }
 
-    if (order.status === 'completed') {
-      throw new Error('Cannot modify completed order');
-    }
+    this.assertMutable(order.status);
 
     return order;
+  }
+
+  private assertMutable(status: OrderStatus) {
+    if (status === 'completed') {
+      throw new HttpError(409, 'Завершене замовлення не можна змінювати');
+    }
+
+    if (status === 'canceled') {
+      throw new HttpError(409, 'Скасоване замовлення не можна змінювати');
+    }
   }
 
   async create(actor: AuthUser, data: CreateOrderInput) {
@@ -732,7 +667,7 @@ export class OrderService {
             : data.clientId;
 
         if (!clientId) {
-          throw new Error('Client id is required for staff-created orders');
+          throw new HttpError(400, 'Оберіть клієнта');
         }
 
         await this.ensureVehicleBelongsToClient(tx, data.vehicleId, clientId);
@@ -755,7 +690,11 @@ export class OrderService {
 
         const startTime = new Date(data.startTime);
         if (Number.isNaN(startTime.getTime())) {
-          throw new Error('Invalid start time');
+          throw new HttpError(400, 'Некоректна дата або час');
+        }
+
+        if (actor.role === 'Client' && startTime.getTime() < Date.now()) {
+          throw new HttpError(400, 'Цей час уже минув, оберіть інший');
         }
 
         // === АВТОМАТИЧНИЙ ПІДБІР БОКСУ ===
@@ -772,16 +711,6 @@ export class OrderService {
           } catch {
             boxId = await this.findAvailableBox(tx, startTime, safeTotalDurationMinutes);
           }
-        }
-
-        const procedureReserved = await this.tryReserveBoxWithProcedure(
-          boxId,
-          startTime,
-          safeTotalDurationMinutes
-        );
-
-        if (!procedureReserved) {
-          await this.ensureBoxAvailable(tx, boxId, startTime, safeTotalDurationMinutes);
         }
 
         if (services.length) {
@@ -833,7 +762,7 @@ export class OrderService {
           include: this.orderInclude
         });
 
-        if (!detailedOrder) throw new Error('Order not found');
+        if (!detailedOrder) throw new HttpError(404, 'Замовлення не знайдено');
 
         return this.enrichOrderWithPaymentStatus(detailedOrder);
       },
@@ -862,7 +791,7 @@ export class OrderService {
     });
 
     if (!client) {
-      throw new Error('Client not found');
+      throw new HttpError(404, 'Клієнта не знайдено');
     }
 
     const orders = await prisma.order.findMany({
@@ -875,7 +804,7 @@ export class OrderService {
     });
 
     return this.filterByPaymentStatus(
-      orders.map((order) => this.enrichOrderWithPaymentStatus(order)),
+      orders.map((order) => this.toClientView(this.enrichOrderWithPaymentStatus(order))),
       filters.paymentStatus
     );
   }
@@ -905,6 +834,17 @@ export class OrderService {
     );
   }
 
+  /** Клієнту не показуємо постачальника й залишки на складі. */
+  private toClientView<T extends { orderParts: Array<{ part: Record<string, unknown> }> }>(order: T) {
+    return {
+      ...order,
+      orderParts: order.orderParts.map((line) => ({
+        ...line,
+        part: { id: line.part.id, name: line.part.name, article: line.part.article }
+      }))
+    };
+  }
+
   async getById(actor: AuthUser, id: number) {
     const order = await this.getDetailedOrder(id);
     const summaryFromView = await this.getOrderSummaryFromView(id);
@@ -922,13 +862,10 @@ export class OrderService {
       });
 
       if (!client || client.id !== order.clientId) {
-        throw new Error('Access denied');
+        throw new HttpError(403, 'Недостатньо прав для цієї дії');
       }
 
-      return {
-        ...this.enrichOrderWithPaymentStatus(order),
-        summaryFromView
-      };
+      return this.toClientView(this.enrichOrderWithPaymentStatus(order));
     }
 
     if (actor.role === 'Mechanic') {
@@ -936,7 +873,7 @@ export class OrderService {
       const assigned = order.orderServices.some((service) => service.workerId === worker.id);
 
       if (!assigned) {
-        throw new Error('Access denied');
+        throw new HttpError(403, 'Недостатньо прав для цієї дії');
       }
 
       return {
@@ -945,27 +882,25 @@ export class OrderService {
       };
     }
 
-    throw new Error('Access denied');
+    throw new HttpError(403, 'Недостатньо прав для цієї дії');
   }
 
   async updateOrder(actor: AuthUser, id: number, data: UpdateOrderInput) {
     if (!MANAGEMENT_ROLES.has(actor.role)) {
-      throw new Error('Access denied');
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
     }
 
-    return prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
         where: { id },
         include: { orderServices: true }
       });
 
       if (!order) {
-        throw new Error('Order not found');
+        throw new HttpError(404, 'Замовлення не знайдено');
       }
 
-      if (order.status === 'completed') {
-        throw new Error('Cannot edit completed order');
-      }
+      this.assertMutable(order.status);
 
       const nextClientId = data.clientId ?? order.clientId;
       const nextVehicleId = data.vehicleId ?? order.vehicleId;
@@ -973,7 +908,7 @@ export class OrderService {
       const nextStartTime = data.startTime ? new Date(data.startTime) : order.startTime;
 
       if (Number.isNaN(nextStartTime.getTime())) {
-        throw new Error('Invalid start time');
+        throw new HttpError(400, 'Некоректна дата або час');
       }
 
       await this.ensureVehicleBelongsToClient(tx, nextVehicleId, nextClientId);
@@ -991,7 +926,7 @@ export class OrderService {
 
       const nextServices = order.orderServices.map((service) => ({
         serviceId: service.serviceId,
-        workerId: service.workerId
+        workerId: data.workerId ?? service.workerId
       }));
 
       if (nextServices.length) {
@@ -1002,6 +937,13 @@ export class OrderService {
           totalDurationMinutes,
           id
         );
+      }
+
+      if (data.workerId) {
+        await tx.orderService.updateMany({
+          where: { orderId: id },
+          data: { workerId: data.workerId }
+        });
       }
 
       await tx.order.update({
@@ -1017,30 +959,36 @@ export class OrderService {
       });
 
       await this.recalculateOrderTotal(tx, id);
-
-    return this.enrichOrderWithPaymentStatus(await this.getDetailedOrder(id));
     }, {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable
     });
+
+    return this.getById(actor, id);
   }
 
   async updateOrderStatus(actor: AuthUser, id: number, status: string) {
     if (!isOrderStatus(status)) {
-      throw new Error('Invalid order status');
+      throw new HttpError(400, 'Невідомий статус замовлення');
     }
 
     if (status === 'completed') {
       return this.closeOrder(actor, id);
     }
 
+    if (status === 'canceled') {
+      return this.cancelOrder(actor, id);
+    }
+
+    await this.ensureOrderMutable(id);
+
     if (actor.role === 'Mechanic') {
       await this.ensureMechanicAssigned(actor, id);
 
       if (!['in_progress', 'ready_for_delivery'].includes(status)) {
-        throw new Error('Mechanic can only set in_progress or ready_for_delivery');
+        throw new HttpError(403, 'Механік не може встановити цей статус');
       }
     } else if (!STAFF_ROLES.has(actor.role) && actor.role !== 'Admin') {
-      throw new Error('Access denied');
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
     }
 
     await prisma.order.update({
@@ -1065,7 +1013,7 @@ export class OrderService {
     });
 
     if (existing) {
-      throw new Error('This part is already added to the order');
+      throw new HttpError(409, 'Ця деталь уже є в замовленні');
     }
 
     const part = await prisma.part.findUnique({
@@ -1073,11 +1021,11 @@ export class OrderService {
     });
 
     if (!part) {
-      throw new Error('Part not found');
+      throw new HttpError(404, 'Деталь не знайдено');
     }
 
     if (part.stockQuantity < data.quantity) {
-      throw new Error('Insufficient stock');
+      throw new HttpError(409, 'Недостатньо деталей на складі');
     }
 
     await prisma.orderPart.create({
@@ -1101,7 +1049,7 @@ export class OrderService {
     await this.ensureCanOperateOrder(actor, orderId);
     await this.ensureOrderMutable(orderId);
 
-    return prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       const orderPart = await tx.orderPart.findUnique({
         where: {
           orderId_partId: {
@@ -1112,12 +1060,12 @@ export class OrderService {
       });
 
       if (!orderPart) {
-        throw new Error('Order part not found');
+        throw new HttpError(404, 'Цієї деталі немає в замовленні');
       }
 
       const nextQuantity = data.quantity;
       if (!Number.isFinite(nextQuantity) || nextQuantity < 1) {
-        throw new Error('Quantity must be greater than zero');
+        throw new HttpError(400, 'Кількість має бути більшою за нуль');
       }
 
       const part = await tx.part.findUnique({
@@ -1125,12 +1073,12 @@ export class OrderService {
       });
 
       if (!part) {
-        throw new Error('Part not found');
+        throw new HttpError(404, 'Деталь не знайдено');
       }
 
       const difference = nextQuantity - orderPart.quantity;
       if (difference > 0 && part.stockQuantity < difference) {
-        throw new Error('Insufficient stock');
+        throw new HttpError(409, 'Недостатньо деталей на складі');
       }
 
       await tx.orderPart.update({
@@ -1146,15 +1094,16 @@ export class OrderService {
       });
 
       await this.recalculateOrderTotal(tx, orderId);
-      return this.getById(actor, orderId);
     });
+
+    return this.getById(actor, orderId);
   }
 
   async deleteOrderPart(actor: AuthUser, orderId: number, partId: number) {
     await this.ensureCanOperateOrder(actor, orderId);
     await this.ensureOrderMutable(orderId);
 
-    return prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       const orderPart = await tx.orderPart.findUnique({
         where: {
           orderId_partId: {
@@ -1165,7 +1114,7 @@ export class OrderService {
       });
 
       if (!orderPart) {
-        throw new Error('Order part not found');
+        throw new HttpError(404, 'Цієї деталі немає в замовленні');
       }
 
       await tx.orderPart.delete({
@@ -1178,8 +1127,9 @@ export class OrderService {
       });
 
       await this.recalculateOrderTotal(tx, orderId);
-      return this.getById(actor, orderId);
     });
+
+    return this.getById(actor, orderId);
   }
 
   async addOrderService(actor: AuthUser, orderId: number, data: AddOrderServiceInput) {
@@ -1190,7 +1140,7 @@ export class OrderService {
     if (actor.role === 'Mechanic') {
       const worker = await this.requireWorker(actor);
       if (workerId && workerId !== worker.id) {
-        throw new Error('Mechanic can only assign service to self');
+        throw new HttpError(403, 'Механік може додати послугу лише собі');
       }
       workerId = worker.id;
     } else {
@@ -1198,7 +1148,7 @@ export class OrderService {
     }
 
     if (!workerId) {
-      throw new Error('Worker id is required');
+      throw new HttpError(400, 'Оберіть механіка');
     }
 
     const existing = await prisma.orderService.findUnique({
@@ -1211,7 +1161,7 @@ export class OrderService {
     });
 
     if (existing) {
-      throw new Error('This service is already added to the order');
+      throw new HttpError(409, 'Ця послуга вже є в замовленні');
     }
 
     const [service, worker] = await Promise.all([
@@ -1220,11 +1170,11 @@ export class OrderService {
     ]);
 
     if (!service) {
-      throw new Error('Service not found');
+      throw new HttpError(404, 'Послугу не знайдено');
     }
 
     if (!worker || worker.position !== 'Mechanic') {
-      throw new Error('Worker not found or is not a mechanic');
+      throw new HttpError(400, 'Призначити можна лише механіка');
     }
 
     await prisma.orderService.create({
@@ -1259,17 +1209,17 @@ export class OrderService {
     });
 
     if (!orderService) {
-      throw new Error('Order service not found');
+      throw new HttpError(404, 'Цієї послуги немає в замовленні');
     }
 
     if (actor.role === 'Mechanic') {
       const worker = await this.requireWorker(actor);
       if (orderService.workerId !== worker.id) {
-        throw new Error('Access denied');
+        throw new HttpError(403, 'Недостатньо прав для цієї дії');
       }
 
       if (typeof data.workerId === 'number' && data.workerId !== worker.id) {
-        throw new Error('Mechanic cannot reassign service to another worker');
+        throw new HttpError(403, 'Механік не може передати роботу іншому');
       }
     } else {
       await this.ensureCanOperateOrder(actor, orderId);
@@ -1281,7 +1231,7 @@ export class OrderService {
       });
 
       if (!worker || worker.position !== 'Mechanic') {
-        throw new Error('Worker not found or is not a mechanic');
+        throw new HttpError(400, 'Призначити можна лише механіка');
       }
 
       const order = await prisma.order.findUnique({
@@ -1293,7 +1243,7 @@ export class OrderService {
       });
 
       if (!order) {
-        throw new Error('Order not found');
+        throw new HttpError(404, 'Замовлення не знайдено');
       }
 
       const requestedEnd = new Date(
@@ -1328,7 +1278,7 @@ export class OrderService {
       });
 
       if (hasConflict) {
-        throw new Error('Selected mechanic is already booked for this time');
+        throw new HttpError(409, 'Механік уже зайнятий у цей час');
       }
     }
 
@@ -1369,13 +1319,13 @@ export class OrderService {
     });
 
     if (!orderService) {
-      throw new Error('Order service not found');
+      throw new HttpError(404, 'Цієї послуги немає в замовленні');
     }
 
     if (actor.role === 'Mechanic') {
       const worker = await this.requireWorker(actor);
       if (orderService.workerId !== worker.id) {
-        throw new Error('Access denied');
+        throw new HttpError(403, 'Недостатньо прав для цієї дії');
       }
     } else {
       await this.ensureCanOperateOrder(actor, orderId);
@@ -1398,7 +1348,7 @@ export class OrderService {
     if (actor.role === 'Mechanic') {
       await this.ensureMechanicAssigned(actor, id);
     } else if (!STAFF_ROLES.has(actor.role) && actor.role !== 'Admin') {
-      throw new Error('Access denied');
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
     }
 
     await prisma.$transaction(async (tx) => {
@@ -1407,11 +1357,26 @@ export class OrderService {
       });
 
       if (!order) {
-        throw new Error('Order not found');
+        throw new HttpError(404, 'Замовлення не знайдено');
       }
 
       if (order.status === 'completed') {
         return;
+      }
+
+      this.assertMutable(order.status);
+
+      // Фіксуємо ціни: подальша зміна прайсу не має змінювати закрите замовлення.
+      const openLines = await tx.orderService.findMany({
+        where: { orderId: id, actualCost: null },
+        include: { service: { select: { standardPrice: true } } }
+      });
+
+      for (const line of openLines) {
+        await tx.orderService.update({
+          where: { orderId_serviceId: { orderId: id, serviceId: line.serviceId } },
+          data: { actualCost: line.service.standardPrice }
+        });
       }
 
       await tx.order.update({
@@ -1426,28 +1391,26 @@ export class OrderService {
   }
 
   async deleteOrder(actor: AuthUser, id: number) {
+    if (!MANAGEMENT_ROLES.has(actor.role)) {
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
+    }
+
     const order = await prisma.order.findUnique({
       where: { id },
-      include: {
-        client: true
-      }
+      include: { payments: { where: { status: 'completed' }, select: { id: true } } }
     });
 
     if (!order) {
-      throw new Error('Order not found');
-    }
-
-    const isClientOwner =
-      actor.role === 'Client' &&
-      (await prisma.client.findUnique({ where: { userId: actor.id } }))?.id === order.clientId;
-    const isStaff = STAFF_ROLES.has(actor.role) || actor.role === 'Admin';
-
-    if (!isClientOwner && !isStaff) {
-      throw new Error('Access denied');
+      throw new HttpError(404, 'Замовлення не знайдено');
     }
 
     if (order.status === 'completed') {
-      throw new Error('Cannot delete completed order');
+      throw new HttpError(409, 'Завершене замовлення не можна видалити');
+    }
+
+    // Разом із замовленням зникли б і записи про отримані гроші.
+    if (order.payments.length) {
+      throw new HttpError(409, 'Замовлення з оплатою не можна видалити, його можна скасувати');
     }
 
     await prisma.order.delete({
@@ -1459,34 +1422,35 @@ export class OrderService {
 
   async cancelOrder(actor: AuthUser, id: number) {
     const order = await prisma.order.findUnique({
-      where: { id },
-      include: {
-        client: true
-      }
+      where: { id }
     });
 
     if (!order) {
-      throw new Error('Order not found');
+      throw new HttpError(404, 'Замовлення не знайдено');
     }
 
-    const isClientOwner =
-      actor.role === 'Client' &&
-      (await prisma.client.findUnique({ where: { userId: actor.id } }))?.id === order.clientId;
-    const isStaff = STAFF_ROLES.has(actor.role) || actor.role === 'Admin';
+    if (actor.role === 'Client') {
+      const client = await prisma.client.findUnique({ where: { userId: actor.id } });
 
-    if (!isClientOwner && !isStaff) {
-      throw new Error('Access denied');
+      if (client?.id !== order.clientId) {
+        throw new HttpError(403, 'Недостатньо прав для цієї дії');
+      }
+
+      if (order.status === 'in_progress' || order.status === 'ready_for_delivery') {
+        throw new HttpError(409, 'Роботи вже почались. Щоб скасувати, зателефонуйте в сервіс');
+      }
+    } else if (!MANAGEMENT_ROLES.has(actor.role)) {
+      throw new HttpError(403, 'Недостатньо прав для цієї дії');
     }
 
     if (order.status === 'completed') {
-      throw new Error('Cannot cancel completed order');
+      throw new HttpError(409, 'Завершене замовлення не можна скасувати');
     }
 
-    await prisma.order.update({
-      where: { id },
-      data: {
-        status: 'canceled'
-      }
+    // Деталі на склад повертає тригер бази.
+    await prisma.order.updateMany({
+      where: { id, status: { notIn: ['completed', 'canceled'] } },
+      data: { status: 'canceled' }
     });
 
     return this.getById(actor, id);

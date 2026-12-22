@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Calendar as CalendarIcon, Car, CheckCircle, Plus, Search, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api/axios';
+import { addDays, formatMoney, SHOP_TIME_ZONE, toDateKey, toTimeKey } from '../lib/format';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 
@@ -38,10 +39,6 @@ type Mechanic = {
   isAvailable?: boolean;
 };
 
-function formatMoney(value: string | number) {
-  return `${Number(value || 0).toLocaleString('uk-UA')} ₴`;
-}
-
 export const BookingFlow: React.FC = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
@@ -59,22 +56,24 @@ export const BookingFlow: React.FC = () => {
 
   const calendarDates = useMemo(() => {
     const dates = [];
-    const today = new Date();
+    const today = toDateKey(new Date());
     for (let i = 0; i < 21; i += 1) {
-      const next = new Date(today);
-      next.setDate(today.getDate() + i);
+      const next = addDays(today, i);
       dates.push({
-        date: next.toISOString().split('T')[0],
-        day: next.getDate(),
-        month: next.toLocaleDateString('uk-UA', { month: 'short' }),
-        weekday: next.toLocaleDateString('uk-UA', { weekday: 'short' }),
-        available: next.getDay() !== 0
+        date: toDateKey(next),
+        day: next.getUTCDate(),
+        month: next.toLocaleDateString('uk-UA', { month: 'short', timeZone: SHOP_TIME_ZONE }),
+        weekday: next.toLocaleDateString('uk-UA', { weekday: 'short', timeZone: SHOP_TIME_ZONE }),
+        available: next.getUTCDay() !== 0
       });
     }
     return dates;
   }, []);
 
   const timeSlots = ['08:00', '09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00'];
+
+  const isPastSlot = (time: string) =>
+    selectedDate === toDateKey(new Date()) && time <= toTimeKey(new Date());
 
   useEffect(() => {
     const loadData = async () => {
@@ -171,6 +170,10 @@ export const BookingFlow: React.FC = () => {
       toast.error('Оберіть дату та час');
       return;
     }
+    if (step === 3 && (!selectedBoxId || !selectedMechanicId)) {
+      toast.error('На цей час немає вільного місця, оберіть інший');
+      return;
+    }
     setStep((current) => current + 1);
   };
 
@@ -243,7 +246,7 @@ export const BookingFlow: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 md:p-8">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 md:p-8">
         {step === 1 ? (
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-5">Виберіть автомобіль</h2>
@@ -358,7 +361,10 @@ export const BookingFlow: React.FC = () => {
               {calendarDates.map((dateObj) => (
                 <button
                   key={dateObj.date}
-                  onClick={() => dateObj.available && setSelectedDate(dateObj.date)}
+                  onClick={() => {
+                    setSelectedDate(dateObj.date);
+                    setSelectedTime('');
+                  }}
                   disabled={!dateObj.available}
                   className={`p-2 rounded-lg text-center transition-all border ${
                     selectedDate === dateObj.date
@@ -383,7 +389,8 @@ export const BookingFlow: React.FC = () => {
                     <button
                       key={time}
                       onClick={() => setSelectedTime(time)}
-                      className={`py-2.5 rounded-lg border transition-all ${
+                      disabled={isPastSlot(time)}
+                      className={`py-2.5 rounded-lg border transition-all disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 ${
                         selectedTime === time
                           ? 'bg-blue-600 text-white border-blue-600'
                           : 'bg-white border-gray-200 hover:border-blue-300'
@@ -399,7 +406,7 @@ export const BookingFlow: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
               <Card className={selectedBoxId ? 'ring-2 ring-blue-600' : ''}>
                 <CardContent className="p-4">
-                  <p className="text-xs uppercase text-gray-500">Автоматично обраний бокс</p>
+                  <p className="text-sm text-gray-600">Автоматично обраний бокс</p>
                   <p className="font-medium mt-1">
                     {availableBoxes.find((box) => box.id === selectedBoxId)?.boxNumber ?? 'Немає доступних'}
                   </p>
@@ -409,7 +416,7 @@ export const BookingFlow: React.FC = () => {
 
               <Card className={selectedMechanicId ? 'ring-2 ring-blue-600' : ''}>
                 <CardContent className="p-4">
-                  <p className="text-xs uppercase text-gray-500">Автоматично обраний механік</p>
+                  <p className="text-sm text-gray-600">Автоматично обраний механік</p>
                   <p className="font-medium mt-1">
                     {availableMechanics.find((mechanic) => mechanic.id === selectedMechanicId)?.user.username ?? 'Немає доступних'}
                   </p>
@@ -432,14 +439,14 @@ export const BookingFlow: React.FC = () => {
 
             <div className="space-y-4">
               <div className="rounded-xl bg-gray-50 border border-gray-200 p-4">
-                <p className="text-xs uppercase text-gray-500">Автомобіль</p>
+                <p className="text-sm text-gray-600">Автомобіль</p>
                 <p className="font-medium mt-1">
                   {selectedVehicle?.make} {selectedVehicle?.model} • {selectedVehicle?.licensePlate}
                 </p>
               </div>
 
               <div className="rounded-xl bg-gray-50 border border-gray-200 p-4">
-                <p className="text-xs uppercase text-gray-500 mb-2">Послуги</p>
+                <p className="text-sm text-gray-600 mb-2">Послуги</p>
                 {selectedServices.map((service) => (
                   <div key={service.id} className="flex justify-between text-sm py-1">
                     <span>{service.name}</span>
@@ -453,7 +460,7 @@ export const BookingFlow: React.FC = () => {
               </div>
 
               <div className="rounded-xl bg-gray-50 border border-gray-200 p-4">
-                <p className="text-xs uppercase text-gray-500">Дата і час</p>
+                <p className="text-sm text-gray-600">Дата і час</p>
                 <p className="font-medium mt-1">{selectedDate} • {selectedTime}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-sm">
                   <div>
@@ -486,7 +493,7 @@ export const BookingFlow: React.FC = () => {
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           ) : (
-            <Button onClick={handleSubmit} className="bg-green-600 hover:bg-green-700">
+            <Button onClick={handleSubmit} className="bg-blue-600 hover:bg-blue-700">
               <CheckCircle className="mr-2 h-4 w-4" />
               Підтвердити запис
             </Button>
@@ -496,7 +503,7 @@ export const BookingFlow: React.FC = () => {
 
       <div className="mt-5 text-sm text-gray-500 flex items-center gap-2">
         <Wrench className="w-4 h-4" />
-        Призначення боксу та механіка виконується автоматично на основі вільних слотів.
+        Бокс і механіка підбираємо автоматично з вільних на цей час.
       </div>
     </div>
   );

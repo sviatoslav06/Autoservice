@@ -3,6 +3,7 @@ import { Mail, Phone, Shield, User, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage, ROLE_LABELS } from '../lib/format';
 
 type ProfileData = {
   id: number;
@@ -18,11 +19,11 @@ export const Profile: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ username: '', phone: '' });
-  // const [passwordForm, setPasswordForm] = useState({
-  //   currentPassword: '',
-  //   newPassword: '',
-  //   confirmPassword: ''
-  // });
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -65,33 +66,31 @@ export const Profile: React.FC = () => {
       }
       toast.success('Профіль оновлено успішно');
     } catch (error) {
-      toast.error('Не вдалося оновити профіль');
+      toast.error(getApiErrorMessage(error, 'Не вдалося оновити профіль'));
     } finally {
       setSaving(false);
     }
   };
 
-  // const handlePasswordChange = (event: React.FormEvent) => {
-  //   event.preventDefault();
+  const handlePasswordChange = async (event: React.FormEvent) => {
+    event.preventDefault();
 
-  //   if (!passwordForm.currentPassword || !passwordForm.newPassword || !passwordForm.confirmPassword) {
-  //     toast.error('Заповніть всі поля пароля');
-  //     return;
-  //   }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error('Паролі не збігаються');
+      return;
+    }
 
-  //   if (passwordForm.newPassword.length < 6) {
-  //     toast.error('Новий пароль має містити мінімум 6 символів');
-  //     return;
-  //   }
-
-  //   if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-  //     toast.error('Підтвердження пароля не співпадає');
-  //     return;
-  //   }
-
-  //   toast.message('Зміна пароля буде доступна після додавання API-ендпоінта');
-  //   setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-  // };
+    try {
+      await api.post('/auth/change-password', {
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword
+      });
+      toast.success('Пароль змінено');
+      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Не вдалося змінити пароль'));
+    }
+  };
 
   if (loading) {
     return <div className="p-8 text-center text-gray-600">Завантаження профілю...</div>;
@@ -124,7 +123,7 @@ export const Profile: React.FC = () => {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-gray-900">{current.username}</h2>
-              <p className="text-gray-600">{current.role}</p>
+              <p className="text-gray-600">{ROLE_LABELS[current.role]}</p>
             </div>
           </div>
 
@@ -132,7 +131,7 @@ export const Profile: React.FC = () => {
             <div>
               <label className="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">
                 <User className="w-4 h-4" />
-                <span>Ім'я користувача</span>
+                <span>Імʼя та прізвище</span>
               </label>
               <input
                 type="text"
@@ -175,7 +174,7 @@ export const Profile: React.FC = () => {
               </label>
               <input
                 type="text"
-                value={current.role}
+                value={ROLE_LABELS[current.role]}
                 disabled
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500"
               />
@@ -194,13 +193,15 @@ export const Profile: React.FC = () => {
           </form>
         </div>
 
-        {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <h3 className="text-lg font-bold text-gray-900 mb-4">Зміна пароля</h3>
           <form className="space-y-4" onSubmit={handlePasswordChange}>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Поточний пароль</label>
               <input
                 type="password"
+                autoComplete="current-password"
+                required
                 value={passwordForm.currentPassword}
                 onChange={(event) =>
                   setPasswordForm((state) => ({ ...state, currentPassword: event.target.value }))
@@ -213,6 +214,9 @@ export const Profile: React.FC = () => {
               <label className="block text-sm font-medium text-gray-700 mb-1">Новий пароль</label>
               <input
                 type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
                 value={passwordForm.newPassword}
                 onChange={(event) =>
                   setPasswordForm((state) => ({ ...state, newPassword: event.target.value }))
@@ -225,6 +229,9 @@ export const Profile: React.FC = () => {
               <label className="block text-sm font-medium text-gray-700 mb-1">Підтвердження нового пароля</label>
               <input
                 type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
                 value={passwordForm.confirmPassword}
                 onChange={(event) =>
                   setPasswordForm((state) => ({ ...state, confirmPassword: event.target.value }))
@@ -235,12 +242,12 @@ export const Profile: React.FC = () => {
 
             <button
               type="submit"
-              className="bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors"
+              className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors"
             >
               Змінити пароль
             </button>
           </form>
-        </div> */}
+        </div>
       </div>
     </div>
   );

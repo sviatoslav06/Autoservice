@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../../config/db';
 import { RegisterDto, LoginDto, AuthResponse } from './auth.types';
 import { config } from '../../config/env';
+import { HttpError } from '../../utils/http-error';
 
 export class AuthService {
   private generateToken(payload: object): string {
@@ -19,7 +20,7 @@ export class AuthService {
     });
 
     if (existingUser) {
-      throw new Error('Користувач з таким email вже існує');
+      throw new HttpError(409, 'Цей email уже використовується');
     }
 
     const passwordHash = await bcrypt.hash(data.password, 12);
@@ -29,15 +30,9 @@ export class AuthService {
         username: data.username,
         email: data.email,
         passwordHash,
-        phone: data.phone,
+        phone: data.phone || undefined,
         role: 'Client',
-      },
-    });
-
-    // Client profile
-    await prisma.client.create({
-      data: {
-        userId: user.id,
+        client: { create: {} }
       },
     });
 
@@ -60,11 +55,14 @@ export class AuthService {
 
 
   async login(data: LoginDto): Promise<AuthResponse> {
-    const user = await prisma.user.findUnique({ where: { email: data.email } });
-    if (!user) throw new Error('Невірний email або пароль');
+    const user = await prisma.user.findUnique({
+      where: { email: data.email },
+      omit: { passwordHash: false }
+    });
+    if (!user) throw new HttpError(401, 'Невірний email або пароль');
 
     const isValid = await bcrypt.compare(data.password, user.passwordHash);
-    if (!isValid) throw new Error('Невірний email або пароль');
+    if (!isValid) throw new HttpError(401, 'Невірний email або пароль');
 
     const token = this.generateToken({
       id: user.id,
@@ -96,7 +94,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new Error('User not found');
+      throw new HttpError(404, 'Користувача не знайдено');
     }
 
     return user;
@@ -113,11 +111,11 @@ export class AuthService {
     ]);
 
     if (emailOwner && emailOwner.id !== excludeUserId) {
-      throw new Error('User with this email already exists');
+      throw new HttpError(409, 'Цей email уже використовується');
     }
 
     if (phoneOwner && phoneOwner.id !== excludeUserId) {
-      throw new Error('User with this phone already exists');
+      throw new HttpError(409, 'Цей номер телефону вже використовується');
     }
   }
 
@@ -130,7 +128,7 @@ export class AuthService {
     });
 
     if (!existingUser) {
-      throw new Error('User not found');
+      throw new HttpError(404, 'Користувача не знайдено');
     }
 
     const nextPhone = data.phone ?? existingUser.phone ?? undefined;
@@ -146,5 +144,25 @@ export class AuthService {
     });
 
     return this.getCurrentUser(userId);
+  }
+
+  async changePassword(userId: number, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true }
+    });
+
+    if (!user) {
+      throw new HttpError(404, 'Користувача не знайдено');
+    }
+
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new HttpError(400, 'Поточний пароль неправильний');
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: await bcrypt.hash(newPassword, 12) }
+    });
   }
 }

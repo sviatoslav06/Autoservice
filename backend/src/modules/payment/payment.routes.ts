@@ -10,7 +10,7 @@ const controller = new PaymentController();
 router.post(
   '/orders/:orderId/pay',
   authenticateJWT,
-  authorizeRoles('Admin', 'Manager', 'Accountant', 'Client'),
+  authorizeRoles('Admin', 'Manager', 'Accountant'),
   validate(createPaymentSchema),
   controller.create
 );

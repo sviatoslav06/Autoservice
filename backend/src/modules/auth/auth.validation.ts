@@ -1,21 +1,33 @@
 import { z } from 'zod';
 
-const USER_ROLES = ['Client', 'Manager', 'Mechanic', 'Accountant', 'Admin'] as const;
+const nameSchema = z
+  .string()
+  .trim()
+  .min(2, 'Імʼя має містити щонайменше 2 символи')
+  .max(50, 'Імʼя має бути не довшим за 50 символів');
+const newPasswordSchema = z
+  .string()
+  .min(8, 'Пароль має містити щонайменше 8 символів')
+  .max(72, 'Пароль має бути не довшим за 72 символи');
 
 export const registerSchema = z.object({
-  username: z.string().min(3, 'Username must be at least 3 characters').max(50),
-  email: z.string().email('Invalid email').max(255),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  phone: z.string().max(32).optional(),
-  role: z.enum(USER_ROLES).optional(),
+  username: nameSchema,
+  email: z.string().email('Некоректний email').max(255),
+  password: newPasswordSchema,
+  phone: z.string().trim().max(32).optional(),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Invalid email').max(255),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  email: z.string().email('Некоректний email').max(255),
+  password: z.string().min(1, 'Введіть пароль'),
 });
 
 export const updateProfileSchema = z.object({
-  username: z.string().min(3, 'Username must be at least 3 characters').max(50).optional(),
+  username: nameSchema.optional(),
   phone: z.string().max(32).optional(),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Введіть поточний пароль'),
+  newPassword: newPasswordSchema,
 });

@@ -4,7 +4,9 @@ import { toast } from 'sonner';
 import api from '../api/axios';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
+import { LicensePlate } from '../components/LicensePlate';
+import { StatusBadge } from '../components/StatusBadge';
+import { formatDateTime, getApiErrorMessage } from '../lib/format';
 
 type AssignedOrder = {
   id: number;
@@ -88,14 +90,6 @@ const statusLabelMap: Record<AssignedOrder['status'], string> = {
   ready_for_delivery: 'Готово до видачі',
   completed: 'Завершено',
   canceled: 'Скасовано'
-};
-
-const statusBadgeClassMap: Record<AssignedOrder['status'], string> = {
-  planned: 'bg-slate-100 text-slate-700 border-slate-200',
-  in_progress: 'bg-amber-100 text-amber-700 border-amber-200',
-  ready_for_delivery: 'bg-blue-100 text-blue-700 border-blue-200',
-  completed: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  canceled: 'bg-red-100 text-red-700 border-red-200'
 };
 
 export const MechanicWorkplace: React.FC = () => {
@@ -217,8 +211,8 @@ export const MechanicWorkplace: React.FC = () => {
       });
       toast.success(completed ? 'Послугу виконано' : 'Статус послуги скасовано');
       fetchAssignedOrders();
-    } catch {
-      toast.error('Помилка оновлення статусу послуги');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Не вдалося оновити послугу'));
     }
   };
 
@@ -320,44 +314,44 @@ export const MechanicWorkplace: React.FC = () => {
       await api.patch(`/orders/${orderId}/status`, { status });
       toast.success('Статус оновлено');
       fetchAssignedOrders();
-    } catch {
-      toast.error('Не вдалося змінити статус');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Не вдалося змінити статус'));
     }
   };
 
   if (loading) {
     return (
       <div className="container mx-auto max-w-screen-2xl px-4 sm:px-6 lg:px-8 py-10">
-        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-gray-600">Завантаження завдань...</div>
+        <div className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-600">Завантаження завдань...</div>
       </div>
     );
   }
 
   return (
     <div className="container mx-auto max-w-screen-2xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <div className="mb-6 rounded-3xl border border-amber-100 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-5 sm:p-7">
+      <div className="mb-6">
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Робоче місце механіка</h1>
         <p className="mt-1 text-sm sm:text-base text-gray-600">Ваші призначені завдання, послуги та деталі в одному екрані</p>
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Всього</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Всього</p>
             <p className="mt-1 text-xl font-bold text-gray-900">{stats.total}</p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Заплановано</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Заплановано</p>
             <p className="mt-1 text-xl font-bold text-slate-700">{stats.planned}</p>
           </div>
-          <div className="rounded-2xl border border-amber-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">В роботі</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">В роботі</p>
             <p className="mt-1 text-xl font-bold text-amber-700">{stats.inProgress}</p>
           </div>
-          <div className="rounded-2xl border border-blue-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Готово</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Готово</p>
             <p className="mt-1 text-xl font-bold text-blue-700">{stats.ready}</p>
           </div>
-          <div className="rounded-2xl border border-emerald-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Завершено</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Завершено</p>
             <p className="mt-1 text-xl font-bold text-emerald-700">{stats.completed}</p>
           </div>
         </div>
@@ -398,31 +392,25 @@ export const MechanicWorkplace: React.FC = () => {
       ) : (
         <div className="space-y-4 sm:space-y-5">
           {filteredOrders.map((order) => (
-            <Card key={order.id} className="rounded-3xl border border-gray-200 hover:shadow-md transition-shadow">
+            <Card key={order.id} className="rounded-xl border border-gray-200 ">
               <CardHeader>
                 <div className="flex flex-wrap justify-between items-start gap-3">
                   <div>
                     <h3 className="text-xl font-semibold">
-                      {order.vehicle.make} {order.vehicle.model} • {order.vehicle.licensePlate}
+                      {order.vehicle.make} {order.vehicle.model}
                     </h3>
+                    <div className="mt-2"><LicensePlate value={order.vehicle.licensePlate} size="lg" /></div>
                     <p className="mt-1 flex items-center gap-2 text-sm text-gray-500">
                       <Clock className="w-4 h-4" />
-                      {new Date(order.startTime).toLocaleString('uk-UA', {
-                        day: 'numeric',
-                        month: 'long',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
+                      {formatDateTime(order.startTime)}
                     </p>
                     <p className="mt-1 text-sm text-gray-600">
                       Бокс: {order.box?.boxNumber ?? 'Не призначено'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-medium ${statusBadgeClassMap[order.status]}`}>
-                      {statusLabelMap[order.status]}
-                    </span>
-                    <Badge variant="outline">Замовлення #{order.id}</Badge>
+                    <StatusBadge status={order.status} />
+                    <span className="text-sm text-gray-600">№{order.id}</span>
                   </div>
                 </div>
               </CardHeader>
@@ -478,7 +466,7 @@ export const MechanicWorkplace: React.FC = () => {
                     {order.status === 'planned' && (
                       <Button
                         onClick={() => updateOrderStatus(order.id, 'in_progress')}
-                        className="bg-orange-600 hover:bg-orange-700"
+                        className="bg-blue-600 hover:bg-blue-700"
                       >
                         Почати роботу
                       </Button>
@@ -509,7 +497,7 @@ export const MechanicWorkplace: React.FC = () => {
 
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-5xl rounded-3xl bg-white shadow-2xl max-h-[92vh] overflow-y-auto">
+          <div className="w-full max-w-5xl rounded-xl bg-white shadow-xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b p-6">
               <div>
                 <h2 className="text-2xl font-bold text-gray-900">Деталі замовлення #{selectedOrder.id}</h2>
@@ -524,12 +512,12 @@ export const MechanicWorkplace: React.FC = () => {
 
             <div className="grid gap-6 p-6 lg:grid-cols-2">
               <div className="space-y-4">
-                <div className="rounded-2xl bg-gray-50 p-4">
+                <div className="rounded-lg bg-gray-50 p-4">
                   <p className="text-sm text-gray-500">Поточний статус</p>
                   <p className="text-lg font-semibold">{statusLabelMap[selectedOrder.status]}</p>
                 </div>
 
-                <div className="rounded-2xl bg-gray-50 p-4">
+                <div className="rounded-lg bg-gray-50 p-4">
                   <p className="text-sm text-gray-500">Бокс виконання</p>
                   <p className="text-lg font-semibold">{selectedOrder.box?.boxNumber ?? 'Не призначено'}</p>
                   <p className="text-xs text-gray-500 mt-1">
@@ -540,7 +528,7 @@ export const MechanicWorkplace: React.FC = () => {
                 <div className="space-y-3">
                   <h3 className="font-semibold">Послуги</h3>
                   {selectedOrder.orderServices.map((service) => (
-                    <div key={service.serviceId} className="rounded-2xl border p-4">
+                    <div key={service.serviceId} className="rounded-lg border p-4">
                       <div className="flex items-center justify-between gap-4">
                         <div>
                           <p className="font-medium">{service.service.name}</p>
@@ -621,7 +609,7 @@ export const MechanicWorkplace: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                   <h3 className="font-semibold">Додати послугу</h3>
                   <div className="mt-3">
                     <div className="relative">
@@ -673,7 +661,7 @@ export const MechanicWorkplace: React.FC = () => {
                 <h3 className="font-semibold">Керування статусом</h3>
                 <div className="flex flex-wrap gap-2">
                   {selectedOrder.status === 'planned' && (
-                    <Button onClick={() => updateOrderStatus(selectedOrder.id, 'in_progress')} className="bg-orange-600 hover:bg-orange-700">
+                    <Button onClick={() => updateOrderStatus(selectedOrder.id, 'in_progress')} className="bg-blue-600 hover:bg-blue-700">
                       Почати роботу
                     </Button>
                   )}
@@ -689,7 +677,7 @@ export const MechanicWorkplace: React.FC = () => {
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                   <h3 className="font-semibold">Використані деталі</h3>
                   <div className="mt-3 space-y-3">
                     {selectedOrder.orderParts.map((part) => (
@@ -778,7 +766,7 @@ export const MechanicWorkplace: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border bg-gray-50 p-4">
+                <div className="rounded-lg border bg-gray-50 p-4">
                   <p className="text-sm text-gray-500 mb-2">Примітка</p>
                   <p className="text-sm text-gray-700">
                     Після зміни статусу або позначення послуги як виконано, це вікно не закривається, щоб можна було завершити всі потрібні дії за один раз.

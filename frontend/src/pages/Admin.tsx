@@ -140,7 +140,7 @@ export const Admin: React.FC = () => {
 
   const saveUser = async () => {
     if (!userForm.username.trim()) {
-      toast.error('Вкажи username');
+      toast.error('Вкажіть імʼя');
       return;
     }
 
@@ -157,7 +157,7 @@ export const Admin: React.FC = () => {
     if (['Manager', 'Mechanic'].includes(userForm.role)) {
       const parsedRate = Number(userForm.hourlyRate);
       if (!Number.isFinite(parsedRate) || parsedRate < 0) {
-        toast.error('Для ролі працівника вкажи коректну погодинну ставку');
+        toast.error('Для працівника вкажіть коректну погодинну ставку');
         return;
       }
     }
@@ -172,9 +172,10 @@ export const Admin: React.FC = () => {
       payload.email = editingUser.email;
     } else {
       payload.email = userForm.email.trim();
-      if (userForm.password.trim()) {
-        payload.password = userForm.password;
-      }
+    }
+
+    if (userForm.password) {
+      payload.password = userForm.password;
     }
 
     if (['Manager', 'Mechanic'].includes(userForm.role)) {
@@ -277,8 +278,8 @@ export const Admin: React.FC = () => {
 
               <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <SummaryCard title="Усього" value={summary.total} hint="Користувачів у системі" />
-                <SummaryCard title="Клієнти" value={summary.clients} hint="З роллю Client" />
-                <SummaryCard title="Працівники" value={summary.workers} hint="Менеджери + механіки" />
+                <SummaryCard title="Клієнти" value={summary.clients} hint="Записані в систему" />
+                <SummaryCard title="Працівники" value={summary.workers} hint="Менеджери та механіки" />
                 <SummaryCard title="Адміністратори" value={summary.admins} hint="Повний доступ" icon={<ShieldCheck className="h-4 w-4" />} />
               </div>
 
@@ -321,11 +322,11 @@ export const Admin: React.FC = () => {
                   <table className="w-full">
                     <thead className="border-b border-gray-200 bg-gray-50">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Користувач</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Email</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Телефон</th>
-                        <th className="px-6 py-3 text-left text-xs font-medium uppercase text-gray-500">Роль</th>
-                        <th className="px-6 py-3 text-right text-xs font-medium uppercase text-gray-500">Дії</th>
+                        <th className="px-6 py-3 text-left text-sm text-gray-600">Користувач</th>
+                        <th className="px-6 py-3 text-left text-sm text-gray-600">Email</th>
+                        <th className="px-6 py-3 text-left text-sm text-gray-600">Телефон</th>
+                        <th className="px-6 py-3 text-left text-sm text-gray-600">Роль</th>
+                        <th className="px-6 py-3 text-right text-sm text-gray-600">Дії</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
@@ -407,11 +408,11 @@ export const Admin: React.FC = () => {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm hover:border-blue-300"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                        <div className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
                           <item.icon className="h-6 w-6" />
                         </div>
                         <h3 className="mt-4 text-lg font-semibold text-gray-900">{item.title}</h3>
@@ -429,7 +430,7 @@ export const Admin: React.FC = () => {
 
       {showUserModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white shadow-xl">
+          <div className="w-full max-w-2xl rounded-lg bg-white shadow-xl">
             <div className="flex items-center justify-between border-b p-6">
               <h2 className="text-2xl font-bold text-gray-900">
                 {editingUser ? 'Редагувати користувача' : 'Додати користувача'}
@@ -442,7 +443,7 @@ export const Admin: React.FC = () => {
             <div className="space-y-4 p-6">
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Username</label>
+                  <label className="mb-1 block text-sm font-medium text-gray-700">Імʼя та прізвище</label>
                   <input
                     value={userForm.username}
                     onChange={(event) => setUserForm((state) => ({ ...state, username: event.target.value }))}
@@ -495,17 +496,21 @@ export const Admin: React.FC = () => {
                 </div>
               </div>
 
-              {!editingUser && (
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Пароль</label>
-                  <input
-                    type="password"
-                    value={userForm.password}
-                    onChange={(event) => setUserForm((state) => ({ ...state, password: event.target.value }))}
-                    className="w-full rounded-lg border border-gray-300 px-4 py-2"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  {editingUser ? 'Новий пароль' : 'Пароль'}
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={userForm.password}
+                  onChange={(event) => setUserForm((state) => ({ ...state, password: event.target.value }))}
+                  className="w-full rounded-lg border border-gray-300 px-4 py-2"
+                />
+                <p className="mt-1 text-sm text-gray-600">
+                  Щонайменше 8 символів.{editingUser ? ' Залиште порожнім, щоб не змінювати.' : ''}
+                </p>
+              </div>
 
               {['Manager', 'Mechanic'].includes(userForm.role) && (
                 <div>
@@ -556,7 +561,7 @@ function SummaryCard({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+    <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-gray-500">{title}</p>

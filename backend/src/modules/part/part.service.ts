@@ -1,4 +1,5 @@
 import { prisma } from '../../config/db';
+import { HttpError } from '../../utils/http-error';
 
 interface PartCustomFieldInput {
   fieldId: number;
@@ -50,17 +51,17 @@ export class PartService {
     switch (fieldType) {
       case 'number':
         if (Number.isNaN(Number(value))) {
-          throw new Error('Custom field value must be a number');
+          throw new HttpError(400, 'Значення поля має бути числом');
         }
         break;
       case 'date':
         if (Number.isNaN(new Date(value).getTime())) {
-          throw new Error('Custom field value must be a valid date');
+          throw new HttpError(400, 'Значення поля має бути датою');
         }
         break;
       case 'boolean':
         if (!['true', 'false'].includes(value.toLowerCase())) {
-          throw new Error('Custom field value must be true or false');
+          throw new HttpError(400, 'Значення поля має бути «так» або «ні»');
         }
         break;
       default:
@@ -83,18 +84,18 @@ export class PartService {
 
     for (const requiredFieldId of requiredFieldIds) {
       if (!payloadFieldIds.has(requiredFieldId)) {
-        throw new Error('Missing required custom fields for selected category');
+        throw new HttpError(400, 'Заповніть обовʼязкові поля категорії');
       }
     }
 
     for (const customField of customFields ?? []) {
       const definition = categoryFields.find((field) => field.id === customField.fieldId);
       if (!definition) {
-        throw new Error('Custom field does not belong to selected category');
+        throw new HttpError(400, 'Поле не належить до вибраної категорії');
       }
 
       if (definition.isRequired && !customField.value.trim()) {
-        throw new Error(`Custom field "${definition.fieldName}" is required`);
+        throw new HttpError(400, `Заповніть поле «${definition.fieldName}»`);
       }
 
       this.validateFieldValue(definition.fieldType, customField.value);
@@ -155,7 +156,7 @@ export class PartService {
     });
 
     if (!existingPart) {
-      throw new Error('Part not found');
+      throw new HttpError(404, 'Деталь не знайдено');
     }
 
     const categoryId = data.categoryId ?? existingPart.categoryId;
@@ -211,7 +212,7 @@ export class PartService {
     });
 
     if (usageCount > 0) {
-      throw new Error('Cannot delete part that is already used in orders');
+      throw new HttpError(409, 'Не можна видалити деталь, яка є в замовленнях');
     }
 
     return prisma.part.delete({
@@ -225,11 +226,11 @@ export class PartService {
     });
 
     if (!part) {
-      throw new Error('Part not found');
+      throw new HttpError(404, 'Деталь не знайдено');
     }
 
     if (part.stockQuantity < quantity) {
-      throw new Error('Insufficient stock');
+      throw new HttpError(409, 'Недостатньо деталей на складі');
     }
 
     return prisma.part.update({

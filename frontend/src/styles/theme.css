@@ -2,19 +2,19 @@
 
 :root {
   --font-size: 16px;
-  --background: #ffffff;
-  --foreground: oklch(0.145 0 0);
+  --background: #f1f4f7;
+  --foreground: #16202b;
   --card: #ffffff;
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #030213;
+  --primary: #0a56ae;
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.95 0.0058 264.53);
   --secondary-foreground: #030213;
-  --muted: #ececf0;
-  --muted-foreground: #717182;
-  --accent: #e9ebef;
+  --muted: #e6ebf0;
+  --muted-foreground: #566270;
+  --accent: #e6ebf0;
   --accent-foreground: #030213;
   --destructive: #d4183d;
   --destructive-foreground: #ffffff;
@@ -76,6 +76,22 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.269 0 0);
   --sidebar-ring: oklch(0.439 0 0);
+}
+
+@theme {
+  --font-sans: 'Golos Text Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Синій номерного знака замість стандартного синього Tailwind. */
+  --color-blue-50: #edf4fc;
+  --color-blue-100: #d8e7f8;
+  --color-blue-200: #b0cff0;
+  --color-blue-300: #7eafe4;
+  --color-blue-400: #4688d1;
+  --color-blue-500: #1f6cc0;
+  --color-blue-600: #0a56ae;
+  --color-blue-700: #08458c;
+  --color-blue-800: #083a74;
+  --color-blue-900: #0a315f;
 }
 
 @theme inline {
@@ -177,5 +193,59 @@
     font-size: var(--text-base);
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
+  }
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-blue-500);
+  outline-offset: 2px;
+}
+
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.print-table th,
+.print-table td {
+  border: 1px solid #000;
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.print-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  #root > div {
+    background: #fff !important;
+  }
+
+  main,
+  .print-page,
+  .print-sheet {
+    max-width: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .print-table tr {
+    break-inside: avoid;
   }
 }

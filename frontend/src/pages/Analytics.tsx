@@ -298,12 +298,12 @@ export const Analytics: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
       {error && (
-        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {error}
         </div>
       )}
 
-      <div className="mb-8 flex flex-col gap-6 rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-6 shadow-sm lg:flex-row lg:items-end lg:justify-between">
+      <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-3 py-1 text-sm font-medium text-white">
             <BarChart3 className="h-4 w-4" />
@@ -317,14 +317,14 @@ export const Analytics: React.FC = () => {
 
         <button
           onClick={() => downloadJson(`analytics-report-${filters.dateFrom}-${filters.dateTo}.json`, exportPayload)}
-          className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 font-medium text-white transition hover:bg-emerald-700"
+          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-medium text-white transition hover:bg-blue-700"
         >
           <Download className="h-5 w-5" />
           Експорт звіту
         </button>
       </div>
 
-      <div className="mb-8 rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="mb-8 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
           <Filter className="h-5 w-5 text-gray-400" />
           <h2 className="text-lg font-semibold text-gray-900">Фільтри</h2>
@@ -337,7 +337,7 @@ export const Analytics: React.FC = () => {
               type="date"
               value={filters.dateFrom}
               onChange={(event) => setFilters((current) => ({ ...current, dateFrom: event.target.value }))}
-              className="w-full rounded-2xl border border-gray-300 px-4 py-2.5"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5"
             />
           </label>
 
@@ -347,7 +347,7 @@ export const Analytics: React.FC = () => {
               type="date"
               value={filters.dateTo}
               onChange={(event) => setFilters((current) => ({ ...current, dateTo: event.target.value }))}
-              className="w-full rounded-2xl border border-gray-300 px-4 py-2.5"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5"
             />
           </label>
 
@@ -356,7 +356,7 @@ export const Analytics: React.FC = () => {
             <select
               value={filters.boxId}
               onChange={(event) => setFilters((current) => ({ ...current, boxId: event.target.value }))}
-              className="w-full rounded-2xl border border-gray-300 px-4 py-2.5"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5"
             >
               <option value="">Усі</option>
               {availableBoxes.map((box) => (
@@ -372,7 +372,7 @@ export const Analytics: React.FC = () => {
             <select
               value={filters.workerId}
               onChange={(event) => setFilters((current) => ({ ...current, workerId: event.target.value }))}
-              className="w-full rounded-2xl border border-gray-300 px-4 py-2.5"
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5"
             >
               <option value="">Усі</option>
               {availableWorkers.map((worker) => (
@@ -392,13 +392,13 @@ export const Analytics: React.FC = () => {
                   value={serviceSearch}
                   onChange={(event) => setServiceSearch(event.target.value)}
                   placeholder="Пошук послуги..."
-                  className="w-full rounded-2xl border border-gray-300 px-10 py-2.5"
+                  className="w-full rounded-lg border border-gray-300 px-10 py-2.5"
                 />
               </div>
               <select
                 value={filters.serviceId}
                 onChange={(event) => setFilters((current) => ({ ...current, serviceId: event.target.value }))}
-                className="w-full rounded-2xl border border-gray-300 px-4 py-2.5"
+                className="w-full rounded-lg border border-gray-300 px-4 py-2.5"
               >
                 <option value="">Усі</option>
                 {filteredAvailableServices.map((service) => (
@@ -444,7 +444,7 @@ export const Analytics: React.FC = () => {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-semibold text-gray-900">Дохід і замовлення по днях</h2>
@@ -481,7 +481,7 @@ export const Analytics: React.FC = () => {
           </ResponsiveContainer>
         </section>
 
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-semibold text-gray-900">Прогноз доходів і витрат</h2>
@@ -503,7 +503,7 @@ export const Analytics: React.FC = () => {
           </div>
 
           {forecastLoading ? (
-            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-6 text-sm text-gray-500">
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-6 text-sm text-gray-500">
               Завантаження прогнозу...
             </div>
           ) : forecast ? (
@@ -519,7 +519,7 @@ export const Analytics: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-6 text-sm text-gray-500">
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-6 text-sm text-gray-500">
               Немає даних для прогнозу.
             </div>
           )}
@@ -527,7 +527,7 @@ export const Analytics: React.FC = () => {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-semibold text-gray-900">Деталі</h2>
@@ -536,7 +536,7 @@ export const Analytics: React.FC = () => {
             <select
               value={partsSort}
               onChange={(event) => setPartsSort(event.target.value as 'cost' | 'quantity')}
-              className="rounded-2xl border border-gray-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
             >
               <option value="cost">За витратами</option>
               <option value="quantity">За кількістю</option>
@@ -545,7 +545,7 @@ export const Analytics: React.FC = () => {
 
           <div className="space-y-3">
             {topParts.slice(0, 6).map((part, index) => (
-              <div key={part.id} className="flex items-center justify-between rounded-2xl bg-gray-50 px-4 py-3">
+              <div key={part.id} className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3">
                 <div>
                   <p className="font-medium text-gray-900">
                     <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-600">
@@ -564,7 +564,7 @@ export const Analytics: React.FC = () => {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-semibold text-gray-900">Послуги</h2>
@@ -573,7 +573,7 @@ export const Analytics: React.FC = () => {
             <select
               value={servicesSort}
               onChange={(event) => setServicesSort(event.target.value as 'count' | 'revenue')}
-              className="rounded-2xl border border-gray-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
             >
               <option value="count">За кількістю</option>
               <option value="revenue">За доходом</option>
@@ -582,7 +582,7 @@ export const Analytics: React.FC = () => {
 
           <div className="space-y-3">
             {topServices.slice(0, 6).map((service, index) => (
-              <div key={service.id} className="flex items-center justify-between rounded-2xl bg-gray-50 px-4 py-3">
+              <div key={service.id} className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3">
                 <div>
                   <p className="font-medium text-gray-900">
                     <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-600">
@@ -599,7 +599,7 @@ export const Analytics: React.FC = () => {
         </section>
       </div>
 
-      <section className="mt-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+      <section className="mt-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex items-center justify-between">
           <div>
             <h2 className="text-xl font-semibold text-gray-900">Фінальна зведена статистика</h2>
@@ -612,7 +612,7 @@ export const Analytics: React.FC = () => {
 
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+            <thead className="bg-gray-50 text-left text-sm text-gray-600">
               <tr>
                 <th className="px-4 py-3">Показник</th>
                 <th className="px-4 py-3">Значення</th>
@@ -655,14 +655,14 @@ function StatCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+    <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-sm text-gray-500">{title}</p>
           <p className="mt-2 text-3xl font-bold text-gray-900">{value}</p>
           <p className="mt-1 text-xs text-gray-500">{hint}</p>
         </div>
-        <div className="rounded-2xl bg-gray-50 p-3">{icon}</div>
+        <div className="rounded-lg bg-gray-50 p-3">{icon}</div>
       </div>
     </div>
   );
@@ -687,8 +687,8 @@ function ForecastCard({
   };
 
   return (
-    <div className={`rounded-2xl px-4 py-4 ${toneClasses[tone]}`}>
-      <p className="text-xs font-medium uppercase tracking-wide">{label}</p>
+    <div className={`rounded-lg px-4 py-4 ${toneClasses[tone]}`}>
+      <p className="text-sm font-medium">{label}</p>
       <p className="mt-2 text-2xl font-bold">{unit ? `${value} ${unit}` : value}</p>
     </div>
   );

@@ -4,11 +4,13 @@ import { authenticateJWT, authorizeRoles } from '../../middleware/auth.middlewar
 import { validate } from '../../middleware/validate.middleware';
 import { createPartSchema, updatePartSchema } from './part.validation';
 
+const STAFF_ROLES = ['Admin', 'Manager', 'Mechanic', 'Accountant'];
+
 const router = Router();
 const controller = new PartController();
 
-router.get('/', authenticateJWT, controller.getAll);
-router.get('/:id', authenticateJWT, controller.getById);
+router.get('/', authenticateJWT, authorizeRoles(...STAFF_ROLES), controller.getAll);
+router.get('/:id', authenticateJWT, authorizeRoles(...STAFF_ROLES), controller.getById);
 
 router.post(
   '/',

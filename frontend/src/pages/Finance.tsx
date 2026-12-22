@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, DollarSign, Download, Filter } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api/axios';
+import { getApiErrorMessage, PAYMENT_METHOD_LABELS, toDateKey } from '../lib/format';
 
 type FinancialOrder = {
   id: number;
@@ -61,7 +62,7 @@ type PaymentForm = {
 const emptyPaymentForm: PaymentForm = {
   amount: '',
   paymentMethod: 'cash',
-  paymentDate: new Date().toISOString().split('T')[0]
+  paymentDate: toDateKey(new Date())
 };
 
 function money(value: string | number) {
@@ -130,11 +131,15 @@ export const Finance: React.FC = () => {
 
   const filteredOrders = useMemo(() => {
     if (filterStatus === 'all') return orders;
-    return orders.filter((order) => order.paymentStatus === filterStatus);
+    return orders.filter(
+      (order) => order.paymentStatus === filterStatus && order.status !== 'canceled'
+    );
   }, [filterStatus, orders]);
 
   const financeSummary = useMemo(() => {
-    const openInvoices = orders.filter((order) => order.paymentStatus !== 'paid').length;
+    const openInvoices = orders.filter(
+      (order) => order.paymentStatus !== 'paid' && order.status !== 'canceled'
+    ).length;
     const partiallyPaid = orders.filter((order) => order.paymentStatus === 'partially_paid').length;
 
     return {
@@ -149,7 +154,7 @@ export const Finance: React.FC = () => {
     setForm({
       amount: String(outstanding > 0 ? outstanding : Number(order.totalAmount)),
       paymentMethod: 'cash',
-      paymentDate: new Date().toISOString().split('T')[0]
+      paymentDate: toDateKey(new Date())
     });
     setShowPaymentModal(true);
   };
@@ -169,7 +174,7 @@ export const Finance: React.FC = () => {
       setForm(emptyPaymentForm);
       loadFinance();
     } catch (error) {
-      toast.error('Не вдалося зареєструвати платіж');
+      toast.error(getApiErrorMessage(error, 'Не вдалося зареєструвати платіж'));
     }
   };
 
@@ -201,14 +206,14 @@ export const Finance: React.FC = () => {
   if (loading) {
     return (
       <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-gray-600">Завантаження фінансів...</div>
+        <div className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-600">Завантаження фінансів...</div>
       </div>
     );
   }
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <div className="mb-6 rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-5 sm:p-7">
+      <div className="mb-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1">Фінансовий облік</h1>
@@ -216,7 +221,7 @@ export const Finance: React.FC = () => {
           </div>
           <button
             onClick={exportReport}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-white hover:bg-emerald-700"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-white hover:bg-blue-700"
           >
             <Download className="w-4 h-4" />
             <span>Експорт звіту</span>
@@ -224,39 +229,39 @@ export const Finance: React.FC = () => {
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
-          <div className="rounded-2xl border border-blue-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Сума до сплати</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Сума до сплати</p>
             <p className="mt-1 text-xl font-bold text-blue-700">{money(stats?.outstandingAmount ?? 0)} грн</p>
           </div>
-          <div className="rounded-2xl border border-emerald-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Зібрано</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Зібрано</p>
             <p className="mt-1 text-xl font-bold text-emerald-700">{money(stats?.totalCollected ?? 0)} грн</p>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Платежів</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Платежів</p>
             <p className="mt-1 text-xl font-bold text-gray-900">{stats?.paymentsCount ?? 0}</p>
           </div>
-          <div className="rounded-2xl border border-violet-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Оплачені замовлення</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Оплачені замовлення</p>
             <p className="mt-1 text-xl font-bold text-violet-700">{stats?.paidOrdersCount ?? 0}</p>
           </div>
-          <div className="rounded-2xl border border-amber-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Відкриті рахунки</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Відкриті рахунки</p>
             <p className="mt-1 text-xl font-bold text-amber-700">{financeSummary.openInvoices}</p>
           </div>
         </div>
       </div>
 
-      <div className="mb-6 flex gap-2 rounded-2xl border border-gray-200 bg-white p-1 w-fit">
+      <div className="mb-6 flex gap-2 rounded-lg border border-gray-200 bg-white p-1 w-fit">
         <button
           onClick={() => setActiveTab('payments')}
-          className={`px-5 py-2 rounded-xl ${activeTab === 'payments' ? 'bg-emerald-600 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
+          className={`px-5 py-2 rounded-xl ${activeTab === 'payments' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
         >
           Платежі
         </button>
         <button
           onClick={() => setActiveTab('stats')}
-          className={`px-5 py-2 rounded-xl ${activeTab === 'stats' ? 'bg-emerald-600 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
+          className={`px-5 py-2 rounded-xl ${activeTab === 'stats' ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'}`}
         >
           Статистика
         </button>
@@ -264,7 +269,7 @@ export const Finance: React.FC = () => {
 
       {activeTab === 'payments' && (
         <>
-          <div className="bg-white rounded-2xl border border-gray-200 p-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-2">
               <Filter className="w-5 h-5 text-gray-400" />
               <span className="text-sm font-medium text-gray-600">Статус:</span>
@@ -287,7 +292,7 @@ export const Finance: React.FC = () => {
             {filteredOrders.map((order) => (
               <div
                 key={order.id}
-                className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6 shadow-sm"
+                className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -307,10 +312,16 @@ export const Finance: React.FC = () => {
 
                   <div className="text-right">
                     <p className="text-2xl font-bold text-gray-900">{money(order.totalAmount)} грн</p>
-                    <p className="text-sm text-gray-500">До сплати: {money(order.outstandingAmount)} грн</p>
-                    <p className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs ${paymentStatusClass(order.paymentStatus)}`}>
-                      {paymentStatusLabel(order.paymentStatus)}
-                    </p>
+                    {order.status === 'canceled' ? (
+                      <p className="text-sm text-gray-500">Скасовано</p>
+                    ) : (
+                      <>
+                        <p className="text-sm text-gray-500">До сплати: {money(order.outstandingAmount)} грн</p>
+                        <p className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs ${paymentStatusClass(order.paymentStatus)}`}>
+                          {paymentStatusLabel(order.paymentStatus)}
+                        </p>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -320,25 +331,27 @@ export const Finance: React.FC = () => {
                       key={payment.id}
                       className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700"
                     >
-                      {payment.paymentMethod} · {money(payment.amount)} грн
+                      {PAYMENT_METHOD_LABELS[payment.paymentMethod]}: {money(payment.amount)} грн
                     </span>
                   ))}
                 </div>
 
+                {order.status !== 'canceled' && Number(order.outstandingAmount) > 0 && (
                 <div className="mt-5 flex justify-end">
                   <button
                     onClick={() => openPaymentModal(order)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-600 px-4 py-2 text-emerald-600 hover:bg-emerald-50"
+                    className="inline-flex items-center gap-2 rounded-xl border border-blue-600 px-4 py-2 text-blue-600 hover:bg-blue-50"
                   >
                     <ArrowLeftRight className="w-4 h-4" />
                     <span>Зареєструвати платіж</span>
                   </button>
                 </div>
+                )}
               </div>
             ))}
 
             {filteredOrders.length === 0 && (
-              <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-gray-500">
+              <div className="rounded-lg border border-gray-200 bg-white p-8 text-center text-gray-500">
                 Замовлень за обраним статусом не знайдено
               </div>
             )}
@@ -348,7 +361,7 @@ export const Finance: React.FC = () => {
 
       {activeTab === 'stats' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-3xl border border-gray-200 bg-white p-6">
+          <div className="rounded-xl border border-gray-200 bg-white p-6">
             <h3 className="text-lg font-bold text-gray-900 mb-4">Зведення</h3>
             <div className="space-y-3 text-sm">
               <p>Всього платежів: {stats?.paymentsCount ?? 0}</p>
@@ -362,8 +375,9 @@ export const Finance: React.FC = () => {
             </div>
           </div>
 
-          <div className="md:col-span-2 rounded-3xl border border-gray-200 bg-white p-6">
-            <h3 className="text-lg font-bold text-gray-900 mb-4">Штучна виплата зарплатні механікам</h3>
+          <div className="md:col-span-2 rounded-xl border border-gray-200 bg-white p-6">
+            <h3 className="text-lg font-bold text-gray-900">Виплати механікам</h3>
+            <p className="mb-4 text-sm text-gray-600">Орієнтовно: ставка × 160 годин. Позначки про виплату зберігаються лише в цьому браузері.</p>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {mechanics.map((mechanic) => {
                 const monthlyEstimate = Number(mechanic.hourlyRate) * 160;
@@ -371,7 +385,7 @@ export const Finance: React.FC = () => {
                 const remaining = Math.max(0, monthlyEstimate - alreadyPaid);
 
                 return (
-                  <div key={mechanic.id} className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                  <div key={mechanic.id} className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                     <h4 className="font-semibold text-gray-900">{mechanic.user.username}</h4>
                     <p className="mt-1 text-sm text-gray-500">Ставка: {money(mechanic.hourlyRate)} грн/год</p>
                     <p className="mt-1 text-sm text-gray-500">Нараховано: {money(monthlyEstimate)} грн</p>
@@ -379,7 +393,7 @@ export const Finance: React.FC = () => {
                     <p className="mt-1 text-sm font-medium text-gray-900">До виплати: {money(remaining)} грн</p>
                     <button
                       onClick={() => payoutMechanic(mechanic)}
-                      className="mt-4 w-full rounded-xl bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700"
+                      className="mt-4 w-full rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
                     >
                       Зафіксувати виплату
                     </button>
@@ -393,7 +407,7 @@ export const Finance: React.FC = () => {
 
       {showPaymentModal && selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white shadow-xl">
+          <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b p-6">
               <h2 className="text-2xl font-bold text-gray-900">Новий платіж</h2>
               <button
@@ -454,7 +468,7 @@ export const Finance: React.FC = () => {
                 </button>
                 <button
                   onClick={registerPayment}
-                  className="rounded-lg bg-emerald-600 px-5 py-2 text-white hover:bg-emerald-700"
+                  className="rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700"
                 >
                   Зберегти
                 </button>

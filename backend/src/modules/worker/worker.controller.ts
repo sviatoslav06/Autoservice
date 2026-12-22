@@ -1,18 +1,19 @@
-import { Request, Response, NextFunction } from 'express';
+import { Response, NextFunction } from 'express';
+import { AuthRequest } from '../../middleware/auth.middleware';
 import { WorkerService } from './worker.service';
 
 const service = new WorkerService();
 
 export class WorkerController {
-  async getMechanics(_req: Request, res: Response, next: NextFunction) {
+  async getMechanics(req: AuthRequest, res: Response, next: NextFunction) {
     try {
-      res.json(await service.getMechanics());
+      res.json(await service.getMechanics(req.user!.role));
     } catch (e) {
       next(e);
     }
   }
 
-  async getAvailableMechanics(req: Request, res: Response, next: NextFunction) {
+  async getAvailableMechanics(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       const startTime =
         typeof req.query.startTime === 'string' ? new Date(req.query.startTime) : undefined;
@@ -22,7 +23,7 @@ export class WorkerController {
           : undefined;
 
       res.json(
-        await service.getAvailableMechanics({
+        await service.getAvailableMechanics(req.user!.role, {
           startTime,
           durationMinutes: Number.isFinite(durationMinutes) ? durationMinutes : undefined,
           excludeOrderId:

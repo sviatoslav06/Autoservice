@@ -1,8 +1,12 @@
 import 'dotenv/config';
 import { BoxStatus, Prisma, PrismaClient, UserRole } from '@prisma/client';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
+
+// Без DEMO_PASSWORD під демо-акаунтами ніхто не зможе увійти, і це безпечний варіант.
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD || crypto.randomBytes(24).toString('hex');
 
 const TARGET_CLIENTS = 80;
 const TARGET_BOXES = 8;
@@ -333,7 +337,7 @@ function pickDistinct<T>(values: T[], count: number, rng: () => number) {
 }
 
 async function ensureDemoClients() {
-  const passwordHash = await bcrypt.hash('12345678', 12);
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
   for (const client of COMMON_CLIENTS) {
     const user = await prisma.user.upsert({
@@ -387,7 +391,7 @@ async function ensureBoxes() {
 
 async function ensureDemoMechanics(): Promise<ImportedMechanic[]> {
   const mechanics: ImportedMechanic[] = [];
-  const passwordHash = await bcrypt.hash('12345678', 12);
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
   for (let index = 1; index <= TARGET_MECHANICS; index += 1) {
     const email = `demo-mechanic-${index}@autoservice.local`;

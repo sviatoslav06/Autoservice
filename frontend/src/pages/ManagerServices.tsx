@@ -136,7 +136,7 @@ export const ManagerServices: React.FC = () => {
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <div className="mb-6 rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-5 sm:p-7">
+      <div className="mb-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1">Управління послугами</h1>
@@ -152,22 +152,22 @@ export const ManagerServices: React.FC = () => {
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Послуг</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Послуг</p>
             <p className="mt-1 text-xl font-bold text-gray-900">{stats.total}</p>
           </div>
-          <div className="rounded-2xl border border-blue-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Середня ціна</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Середня ціна</p>
             <p className="mt-1 text-xl font-bold text-blue-700">{money(stats.avgPrice)}</p>
           </div>
-          <div className="rounded-2xl border border-violet-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Сумарна тривалість</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Сумарна тривалість</p>
             <p className="mt-1 text-xl font-bold text-violet-700">{stats.totalDuration} хв</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 mb-6">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6">
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
           <input
@@ -183,7 +183,7 @@ export const ManagerServices: React.FC = () => {
         {filtered.map((service) => (
           <div
             key={service.id}
-            className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition-shadow"
+            className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm "
           >
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">

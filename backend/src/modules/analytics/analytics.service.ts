@@ -226,7 +226,8 @@ export class AnalyticsService {
   async getDashboard(filters: AnalyticsFilters = {}) {
     const { from, to } = this.resolveRangeBounds(filters);
     const orders = await prisma.order.findMany({
-      where: this.buildWhere(filters),
+      // Скасовані замовлення не є ні доходом, ні навантаженням.
+      where: { ...this.buildWhere(filters), status: { not: 'canceled' } },
       include: {
         box: true,
         orderServices: {
@@ -330,7 +331,7 @@ export class AnalyticsService {
         };
         serviceEntry.count += 1;
         serviceEntry.revenue = serviceEntry.revenue.plus(
-          orderService.actualCost ?? new Prisma.Decimal(0)
+          orderService.actualCost ?? orderService.service.standardPrice
         );
         serviceMap.set(orderService.serviceId, serviceEntry);
 

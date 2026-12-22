@@ -140,7 +140,7 @@ export const MyVehicles: React.FC = () => {
           {vehicles.map((vehicle) => (
             <div
               key={vehicle.id}
-              className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-shadow"
+              className="bg-white rounded-lg border border-gray-200 shadow-sm "
             >
               <div className="p-6">
                 <div className="flex items-start justify-between mb-4">
@@ -200,7 +200,7 @@ export const MyVehicles: React.FC = () => {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg mx-4">
+          <div className="bg-white rounded-xl w-full max-w-lg mx-4">
             <div className="p-8">
               <h2 className="text-2xl font-bold mb-6">
                 {editingVehicle ? 'Редагувати автомобіль' : 'Додати автомобіль'}
@@ -214,7 +214,7 @@ export const MyVehicles: React.FC = () => {
                       type="text"
                       value={formData.make || ''}
                       onChange={(e) => setFormData({ ...formData, make: e.target.value })}
-                      className="w-full px-4 py-3 border rounded-2xl"
+                      className="w-full px-4 py-3 border rounded-lg"
                       placeholder="Toyota"
                       required
                     />
@@ -225,7 +225,7 @@ export const MyVehicles: React.FC = () => {
                       type="text"
                       value={formData.model || ''}
                       onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                      className="w-full px-4 py-3 border rounded-2xl"
+                      className="w-full px-4 py-3 border rounded-lg"
                       placeholder="Camry"
                       required
                     />
@@ -239,7 +239,7 @@ export const MyVehicles: React.FC = () => {
                       type="number"
                       value={formData.year || ''}
                       onChange={(e) => setFormData({ ...formData, year: parseInt(e.target.value, 10) })}
-                      className="w-full px-4 py-3 border rounded-2xl"
+                      className="w-full px-4 py-3 border rounded-lg"
                       min={1980}
                       max={new Date().getFullYear() + 1}
                       required
@@ -251,7 +251,7 @@ export const MyVehicles: React.FC = () => {
                       type="text"
                       value={formData.licensePlate || ''}
                       onChange={(e) => setFormData({ ...formData, licensePlate: e.target.value })}
-                      className="w-full px-4 py-3 border rounded-2xl font-mono"
+                      className="w-full px-4 py-3 border rounded-lg font-mono"
                       placeholder="AA 1234 BB"
                       required
                     />
@@ -264,7 +264,7 @@ export const MyVehicles: React.FC = () => {
                       onChange={(e) =>
                         setFormData({ ...formData, kilometrage: parseInt(e.target.value, 10) || 0 })
                       }
-                      className="w-full px-4 py-3 border rounded-2xl"
+                      className="w-full px-4 py-3 border rounded-lg"
                       placeholder="24500"
                     />
                   </div>
@@ -276,7 +276,7 @@ export const MyVehicles: React.FC = () => {
                     type="text"
                     value={formData.vin || ''}
                     onChange={(e) => setFormData({ ...formData, vin: e.target.value })}
-                    className="w-full px-4 py-3 border rounded-2xl font-mono"
+                    className="w-full px-4 py-3 border rounded-lg font-mono"
                     placeholder="JT2BF22KX20012345"
                     required
                   />

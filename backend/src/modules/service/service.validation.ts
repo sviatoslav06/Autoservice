@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const createServiceSchema = z.object({
-  name: z.string().min(2, 'Name is required').max(255),
+  name: z.string().min(2, 'Вкажіть назву').max(255),
   description: z.string().optional(),
   standardPrice: z.number().min(0),
   durationMinutes: z.number().int().min(1),

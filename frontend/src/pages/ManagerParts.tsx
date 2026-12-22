@@ -327,7 +327,7 @@ export const ManagerParts: React.FC = () => {
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <div className="mb-6 rounded-3xl border border-cyan-100 bg-gradient-to-br from-cyan-50 via-white to-blue-50 p-5 sm:p-7">
+      <div className="mb-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1">Управління деталями</h1>
@@ -343,26 +343,26 @@ export const ManagerParts: React.FC = () => {
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Номенклатура</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Номенклатура</p>
             <p className="mt-1 text-xl font-bold text-gray-900">{stats.total}</p>
           </div>
-          <div className="rounded-2xl border border-blue-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Категорії</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Категорії</p>
             <p className="mt-1 text-xl font-bold text-blue-700">{stats.categories}</p>
           </div>
-          <div className="rounded-2xl border border-emerald-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Залишок</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Залишок</p>
             <p className="mt-1 text-xl font-bold text-emerald-700">{stats.totalStock}</p>
           </div>
-          <div className="rounded-2xl border border-violet-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Вартість складу</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Вартість складу</p>
             <p className="mt-1 text-lg font-bold text-violet-700">{Number(stats.inventoryValue).toLocaleString('uk-UA')} грн</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 mb-6 space-y-4">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6 space-y-4">
         <div className="flex flex-col md:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -387,7 +387,7 @@ export const ManagerParts: React.FC = () => {
           </select>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+        <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold text-gray-800">Категорії деталей</h3>
             <span className="text-xs text-gray-500">{categories.length} всього</span>
@@ -436,7 +436,7 @@ export const ManagerParts: React.FC = () => {
       </div>
 
       {categoryFilter !== 'all' && (
-        <div className="mb-6 rounded-3xl border border-gray-200 bg-white p-5">
+        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-5">
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold text-gray-900">Поля категорії</h2>
@@ -481,7 +481,7 @@ export const ManagerParts: React.FC = () => {
 
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {categoryFields.map((field) => (
-              <div key={field.id} className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+              <div key={field.id} className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="font-medium text-gray-900">{field.fieldName}</p>
@@ -502,18 +502,18 @@ export const ManagerParts: React.FC = () => {
         </div>
       )}
 
-      <div className="bg-white rounded-3xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Деталь</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Артикул</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Категорія</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ціна</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Залишок</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Постачальник</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Дії</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-600">Деталь</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-600">Артикул</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-600">Категорія</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-600">Ціна</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-600">Залишок</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-600">Постачальник</th>
+                <th className="px-6 py-3 text-right text-sm font-medium text-gray-600">Дії</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
