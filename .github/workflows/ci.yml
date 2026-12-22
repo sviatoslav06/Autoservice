@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: shop_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/shop_test
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/shop_test
+      DEMO_DATABASE_URL: postgresql://ci:ci@localhost:5432/shop_demo
+      JWT_SECRET: ci-only-not-a-real-secret
+      DEMO_PASSWORD: ci-demo-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+      - name: Schema matches migrations
+        run: npx prisma migrate status
+      - run: npm run build
+      - run: npm test
+      - name: Demo shop starts from the production build
+        run: |
+          export DATABASE_URL="$DEMO_DATABASE_URL"
+          npx prisma migrate deploy
+          npm run seed:demo
+          npm start & server=$!
+          for _ in $(seq 20); do curl -sf localhost:5001/ && break; sleep 1; done
+          curl -sf localhost:5001/api/auth/login -H 'Content-Type: application/json' \
+            -d "{\"email\":\"manager@demo.local\",\"password\":\"$DEMO_PASSWORD\"}" | grep -q token
+          kill $server
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build

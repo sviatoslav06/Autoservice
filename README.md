@@ -250,7 +250,7 @@ VITE_SHOP_TAX_ID=
 
 - [x] API tests
 - [ ] End-to-end tests
-- [ ] CI/CD via GitHub Actions
+- [x] CI via GitHub Actions
 - [ ] Docker Compose for one-command local setup
 - [ ] Email / SMS notifications on order status change
 - [ ] Customer-facing order tracking portal
