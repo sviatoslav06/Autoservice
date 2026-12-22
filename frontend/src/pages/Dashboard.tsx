@@ -15,7 +15,8 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { Badge } from '../components/ui/badge';
+import { PaymentLabel, StatusBadge } from '../components/StatusBadge';
+import { formatDateTime, formatMoney } from '../lib/format';
 import { toast } from 'sonner';
 
 type AnalyticsSummary = {
@@ -24,6 +25,7 @@ type AnalyticsSummary = {
   activeOrders: number;
   uniqueClients?: number;
   totalRevenue: string | number;
+  collectedRevenue: string | number;
   partsExpense: string | number;
   laborExpense: string | number;
   averageCheck: string | number;
@@ -76,41 +78,6 @@ type BackofficeOrder = {
     model: string;
   };
 };
-
-const statusMap: Record<ClientOrder['status'], string> = {
-  planned: 'Заплановано',
-  in_progress: 'В роботі',
-  ready_for_delivery: 'Готово',
-  completed: 'Завершено',
-  canceled: 'Скасовано'
-};
-
-const paymentStatusMap: Record<'paid' | 'partially_paid' | 'unpaid', string> = {
-  paid: 'Оплачено',
-  partially_paid: 'Частково',
-  unpaid: 'Не оплачено'
-};
-
-function formatMoney(value: string | number) {
-  return `${Number(value || 0).toLocaleString('uk-UA')} ₴`;
-}
-
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString('uk-UA', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
-function getStatusBadge(status: ClientOrder['status']) {
-  if (status === 'completed') return <Badge className="bg-green-500">Завершено</Badge>;
-  if (status === 'in_progress') return <Badge className="bg-orange-500">В роботі</Badge>;
-  if (status === 'ready_for_delivery') return <Badge className="bg-blue-500">Готово</Badge>;
-  if (status === 'canceled') return <Badge variant="destructive">Скасовано</Badge>;
-  return <Badge variant="secondary">Заплановано</Badge>;
-}
 
 function StatCard({
   title,
@@ -262,14 +229,14 @@ export const Dashboard: React.FC = () => {
       {
         title: 'Активних',
         value: summary?.activeOrders ?? 0,
-        subtitle: 'В роботі зараз',
+        subtitle: 'Заплановані та в роботі',
         icon: <Clock className="w-5 h-5 text-amber-600" />,
         accentClass: 'text-amber-600'
       },
       {
-        title: 'Дохід',
-        value: formatMoney(summary?.totalRevenue ?? 0),
-        subtitle: 'Поточний період',
+        title: 'Отримано оплат',
+        value: formatMoney(summary?.collectedRevenue ?? 0),
+        subtitle: 'За весь час',
         icon: <DollarSign className="w-5 h-5 text-green-600" />,
         accentClass: 'text-green-600'
       },
@@ -288,9 +255,9 @@ export const Dashboard: React.FC = () => {
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div className="mb-7 sm:mb-10">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">Привіт, {user.username}!</h1>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900">Вітаємо!</h1>
         <p className="text-gray-600 text-sm sm:text-base lg:text-lg mt-1">
-          {user.role === 'Client' && 'Радий вас бачити знову'}
+          {user.role === 'Client' && `${user.username}, ось ваші авто й записи`}
           {user.role === 'Manager' && 'Ось що відбувається в сервісі'}
           {user.role === 'Mechanic' && 'Ваші сьогоднішні завдання'}
           {user.role === 'Accountant' && 'Фінансовий огляд'}
@@ -331,7 +298,7 @@ export const Dashboard: React.FC = () => {
       ) : null}
 
       {user.role === 'Mechanic' ? (
-        <div className="mt-6 sm:mt-8 rounded-3xl border border-amber-100 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-4 sm:p-5">
+        <div className="mt-6 sm:mt-8 rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-medium text-gray-900">Оперативний режим</p>
@@ -339,7 +306,7 @@ export const Dashboard: React.FC = () => {
             </div>
             <button
               onClick={() => navigate('/mechanic/workplace')}
-              className="rounded-xl bg-amber-600 px-4 py-2.5 text-white hover:bg-amber-700 inline-flex items-center justify-center gap-2"
+              className="rounded-xl bg-blue-600 px-4 py-2.5 text-white hover:bg-blue-700 inline-flex items-center justify-center gap-2"
             >
               <Wrench className="w-4 h-4" />
               Відкрити робоче місце
@@ -384,7 +351,7 @@ export const Dashboard: React.FC = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {getStatusBadge(order.status)}
+                      <StatusBadge status={order.status} />
                       <span className="text-xs text-gray-500">{formatDateTime(order.startTime)}</span>
                     </div>
                   </div>
@@ -406,7 +373,7 @@ export const Dashboard: React.FC = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {getStatusBadge(order.status)}
+                      <StatusBadge status={order.status} />
                       <span className="text-xs text-gray-500">{formatDateTime(order.startTime)}</span>
                     </div>
                   </div>
@@ -437,11 +404,8 @@ export const Dashboard: React.FC = () => {
                     </div>
                   </div>
                   <div className="mt-2 flex items-center gap-2">
-                    {getStatusBadge(order.status)}
-                    {order.paymentStatus ? (
-                      <Badge variant="outline">{paymentStatusMap[order.paymentStatus]}</Badge>
-                    ) : null}
-                    <span className="text-xs text-gray-500">{statusMap[order.status]}</span>
+                    <StatusBadge status={order.status} />
+                    {order.paymentStatus && order.status !== 'canceled' ? <PaymentLabel status={order.paymentStatus} /> : null}
                   </div>
                 </div>
               ))}
@@ -509,7 +473,7 @@ function QuickActionButton({
   return (
     <button
       onClick={onClick}
-      className="bg-white hover:bg-blue-50 border border-gray-200 p-4 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col items-center gap-3 sm:gap-4 transition-colors"
+      className="bg-white hover:bg-blue-50 border border-gray-200 p-4 sm:p-6 rounded-xl flex flex-col items-center gap-3 sm:gap-4 transition-colors"
     >
       {icon}
       <span className="font-medium text-sm sm:text-base text-center">{label}</span>

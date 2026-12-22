@@ -48,7 +48,7 @@ export const DataImport: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <div className="mb-8 rounded-3xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-emerald-50 p-8 shadow-sm">
+      <div className="mb-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-blue-600 px-3 py-1 text-sm font-medium text-white">
@@ -67,7 +67,7 @@ export const DataImport: React.FC = () => {
           <button
             onClick={runImport}
             disabled={loading}
-            className="inline-flex items-center gap-3 rounded-2xl bg-blue-600 px-6 py-3 text-white shadow-lg transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
+            className="inline-flex items-center gap-3 rounded-lg bg-blue-600 px-6 py-3 text-white shadow-lg transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
           >
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
             <span>{loading ? 'Імпорт виконується...' : 'Запустити імпорт'}</span>
@@ -76,7 +76,7 @@ export const DataImport: React.FC = () => {
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        <div className="rounded-2xl border border-gray-200 bg-white p-6">
+        <div className="rounded-lg border border-gray-200 bg-white p-6">
           <Database className="h-6 w-6 text-blue-600" />
           <h2 className="mt-4 text-lg font-semibold text-gray-900">Що оновлюється</h2>
           <p className="mt-2 text-sm text-gray-600">
@@ -84,7 +84,7 @@ export const DataImport: React.FC = () => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-6">
+        <div className="rounded-lg border border-gray-200 bg-white p-6">
           <Database className="h-6 w-6 text-emerald-600" />
           <h2 className="mt-4 text-lg font-semibold text-gray-900">Джерела</h2>
           <p className="mt-2 text-sm text-gray-600">
@@ -92,7 +92,7 @@ export const DataImport: React.FC = () => {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-6">
+        <div className="rounded-lg border border-gray-200 bg-white p-6">
           <Database className="h-6 w-6 text-amber-600" />
           <h2 className="mt-4 text-lg font-semibold text-gray-900">Обсяг</h2>
           <p className="mt-2 text-sm text-gray-600">
@@ -102,7 +102,7 @@ export const DataImport: React.FC = () => {
       </div>
 
       {result && (
-        <div className="mt-6 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+        <div className="mt-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
           {result}
         </div>
       )}
@@ -110,7 +110,7 @@ export const DataImport: React.FC = () => {
       {report && (
         <div className="mt-6 space-y-4">
           <div
-            className={`rounded-2xl border px-4 py-3 text-sm ${
+            className={`rounded-lg border px-4 py-3 text-sm ${
               report.totals.requirementSatisfied
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-red-200 bg-red-50 text-red-800'
@@ -128,7 +128,7 @@ export const DataImport: React.FC = () => {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5">
+          <div className="rounded-lg border border-gray-200 bg-white p-5">
             <h3 className="text-lg font-semibold text-gray-900">Таблиці зовнішньої ініціалізації</h3>
             <p className="mt-1 text-sm text-gray-600">
               Використано {report.sourceSummary.targetTables.length} таблиць: {report.sourceSummary.targetTables.join(', ')}

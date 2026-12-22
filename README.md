@@ -38,6 +38,8 @@ A full-stack web application for managing an auto repair shop end-to-end: work o
 
 **Orders & Bays**
 - Create orders linked to a client, vehicle, and specific service bay
+- A bay is blocked only for the duration of the job; times are always in the shop's time zone
+- Cancelling an order returns its parts to stock
 - Order lifecycle: `Planned → In Progress → Ready for Delivery → Completed / Canceled`
 - Assign multiple services and parts to a single order
 - Track actual vs. estimated duration per service
@@ -58,7 +60,8 @@ A full-stack web application for managing an auto repair shop end-to-end: work o
 
 **Payments & Finance**
 - Payments linked to orders: cash, card, or bank transfer
-- Payment status tracking (pending / completed)
+- Payments are recorded by staff only and can never exceed the outstanding balance
+- Printable work order and completion certificate (A4, or save as PDF)
 - Finance overview for accountants
 
 **Analytics**
@@ -166,10 +169,11 @@ cd Autoservice
 ```bash
 cd backend
 npm install
-cp .env.example .env        # fill in DATABASE_URL and JWT_SECRET
+cp .env.example .env        # fill in DATABASE_URL and your own JWT_SECRET (required)
 npm run generate            # generate Prisma Client
 npx prisma migrate dev      # run migrations
-npx prisma db seed          # optional: seed demo data
+npm run seed                # creates an admin from ADMIN_EMAIL / ADMIN_PASSWORD
+npm run seed:demo           # or: a realistic demo shop (empty database only)
 npm run dev
 ```
 
@@ -192,7 +196,8 @@ Frontend runs at `http://localhost:5173`, backend at `http://localhost:5001`.
 ```env
 DATABASE_URL=postgresql://user:password@localhost:5432/autoservice_db
 PORT=5001
-JWT_SECRET=your_jwt_secret_here
+JWT_SECRET=                 # required, generate your own
+SHOP_TIMEZONE=Europe/Kyiv
 NODE_ENV=development
 ```
 
@@ -200,6 +205,10 @@ NODE_ENV=development
 
 ```env
 VITE_API_URL=http://localhost:5001/api
+VITE_SHOP_NAME=             # shown in the header and on printed documents
+VITE_SHOP_ADDRESS=
+VITE_SHOP_PHONE=
+VITE_SHOP_TAX_ID=
 ```
 
 ---
@@ -213,6 +222,9 @@ VITE_API_URL=http://localhost:5001/api
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Compile TypeScript to `dist/` |
 | `npm run generate` | Regenerate Prisma Client |
+| `npm run seed` | Create the admin, or reset the admin password |
+| `npm run seed:demo` | Fill an empty database with a demo shop |
+| `npm test` | API tests; needs `TEST_DATABASE_URL` (a separate database with `test` in its name) |
 | `npm run import:external` | Run external data import tool |
 | `npm start` | Run compiled production build |
 
@@ -226,11 +238,20 @@ VITE_API_URL=http://localhost:5001/api
 
 ---
 
+## Deploying an update
+
+1. Set `JWT_SECRET` on the backend host. The server refuses to start without it.
+2. Back up the database, then run `npx prisma migrate deploy` against it **before** starting the new code.
+3. Deploy the backend, then the frontend.
+
+---
+
 ## Roadmap
 
-- [ ] Unit and end-to-end tests
+- [x] API tests
+- [ ] End-to-end tests
 - [ ] CI/CD via GitHub Actions
 - [ ] Docker Compose for one-command local setup
 - [ ] Email / SMS notifications on order status change
 - [ ] Customer-facing order tracking portal
-- [ ] PDF invoice generation per order
+- [x] Printable work order per order

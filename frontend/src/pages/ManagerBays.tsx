@@ -138,7 +138,7 @@ export const ManagerBays: React.FC = () => {
 
   return (
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <div className="mb-6 rounded-3xl border border-sky-100 bg-gradient-to-br from-sky-50 via-white to-cyan-50 p-5 sm:p-7">
+      <div className="mb-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-1">Управління боксами</h1>
@@ -154,30 +154,30 @@ export const ManagerBays: React.FC = () => {
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Всього</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Всього</p>
             <p className="mt-1 text-xl font-bold text-gray-900">{bayStats.total}</p>
           </div>
-          <div className="rounded-2xl border border-green-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Вільні</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Вільні</p>
             <p className="mt-1 text-xl font-bold text-green-700">{bayStats.free}</p>
           </div>
-          <div className="rounded-2xl border border-orange-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Зайняті</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Зайняті</p>
             <p className="mt-1 text-xl font-bold text-orange-700">{bayStats.busy}</p>
           </div>
-          <div className="rounded-2xl border border-gray-200 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Сервіс</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">На обслуговуванні</p>
             <p className="mt-1 text-xl font-bold text-gray-700">{bayStats.maintenance}</p>
           </div>
-          <div className="rounded-2xl border border-blue-100 bg-white/90 p-3">
-            <p className="text-xs uppercase tracking-wide text-gray-500">Місткість</p>
+          <div className="rounded-lg border border-gray-200 bg-white p-3">
+            <p className="text-sm text-gray-600">Місткість</p>
             <p className="mt-1 text-xl font-bold text-blue-700">{bayStats.capacity}</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 mb-6">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 mb-6">
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
           <input
@@ -193,7 +193,7 @@ export const ManagerBays: React.FC = () => {
         {filtered.map((bay) => (
           <div
             key={bay.id}
-            className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm hover:shadow-md transition-shadow"
+            className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm "
           >
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -202,7 +202,7 @@ export const ManagerBays: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-semibold text-gray-900">{bay.boxNumber}</h3>
-                  <p className="text-sm text-gray-500">Вмістимість {bay.capacity}</p>
+                  <p className="text-sm text-gray-500">Місткість {bay.capacity}</p>
                 </div>
               </div>
               <span className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass(bay.status)}`}>
@@ -265,13 +265,13 @@ export const ManagerBays: React.FC = () => {
                     }
                     className="w-full rounded-lg border border-gray-300 px-4 py-2"
                   >
-                    <option value="free">free</option>
-                    <option value="busy">busy</option>
-                    <option value="maintenance">maintenance</option>
+                    <option value="free">Вільний</option>
+                    <option value="busy">Зайнятий</option>
+                    <option value="maintenance">На обслуговуванні</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Вмістимість</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Місткість</label>
                   <input
                     type="number"
                     min="1"

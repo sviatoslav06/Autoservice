@@ -16,29 +16,36 @@ import { ManagerParts } from './pages/ManagerParts';
 import { ManagerServices } from './pages/ManagerServices';
 import { ManagerBays } from './pages/ManagerBays';
 import { DataImport } from './pages/DataImport';
+import { OrderPrint } from './pages/OrderPrint';
+import type { UserRole } from './lib/format';
 
-// Захищений маршрут
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { token } = useAuth();
-  return token ? <>{children}</> : <Navigate to="/login" />;
+  const { token, loading } = useAuth();
+
+  if (!token) return <Navigate to="/login" replace />;
+  if (loading) return <p className="p-8 text-center text-gray-600">Зʼєднуємось із сервером...</p>;
+  return <>{children}</>;
 };
 
-const RoleRoute = ({
-  children,
-  roles
-}: {
-  children: React.ReactNode;
-  roles: Array<'Client' | 'Manager' | 'Mechanic' | 'Accountant' | 'Admin'>;
-}) => {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" />;
-  return roles.includes(user.role) ? <>{children}</> : <Navigate to="/" />;
+const GuestRoute = ({ children }: { children: React.ReactNode }) => {
+  const { token } = useAuth();
+  return token ? <Navigate to="/" replace /> : <>{children}</>;
 };
+
+const only = (roles: UserRole[], page: React.ReactNode) => <RoleRoute roles={roles}>{page}</RoleRoute>;
+
+const RoleRoute = ({ children, roles }: { children: React.ReactNode; roles: UserRole[] }) => {
+  const { user } = useAuth();
+  return user && roles.includes(user.role) ? <>{children}</> : <Navigate to="/" replace />;
+};
+
+const MANAGEMENT: UserRole[] = ['Manager', 'Admin'];
+const FINANCE: UserRole[] = ['Accountant', 'Admin'];
 
 export const router = createBrowserRouter([
   {
     path: '/login',
-    element: <Login />,
+    element: <GuestRoute><Login /></GuestRoute>
   },
   {
     path: '/',
@@ -49,26 +56,21 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <Dashboard /> },
-      { path: 'my-vehicles', element: <MyVehicles /> },
-      { path: 'my-orders', element: <MyOrders /> },
-      { path: 'booking', element: <BookingFlow /> },
-      { path: 'manager/orders', element: <ManagerOrders /> },
-      { path: 'manager/parts', element: <ManagerParts /> },
-      { path: 'manager/services', element: <ManagerServices /> },
-      { path: 'manager/bays', element: <ManagerBays /> },
-      {
-        path: 'analytics',
-        element: (
-          <RoleRoute roles={['Admin', 'Accountant']}>
-            <Analytics />
-          </RoleRoute>
-        )
-      },
-      { path: 'finance', element: <Finance /> },
-      { path: 'admin', element: <RoleRoute roles={['Admin']}><Admin /></RoleRoute> },
-      { path: 'admin/data-import', element: <RoleRoute roles={['Admin']}><DataImport /></RoleRoute> },
+      { path: 'my-vehicles', element: only(['Client'], <MyVehicles />) },
+      { path: 'my-orders', element: only(['Client'], <MyOrders />) },
+      { path: 'booking', element: only(['Client'], <BookingFlow />) },
+      { path: 'manager/orders', element: only(MANAGEMENT, <ManagerOrders />) },
+      { path: 'manager/parts', element: only(MANAGEMENT, <ManagerParts />) },
+      { path: 'manager/services', element: only(MANAGEMENT, <ManagerServices />) },
+      { path: 'manager/bays', element: only(MANAGEMENT, <ManagerBays />) },
+      { path: 'orders/:id/print', element: only([...MANAGEMENT, 'Accountant'], <OrderPrint />) },
+      { path: 'analytics', element: only(FINANCE, <Analytics />) },
+      { path: 'finance', element: only(FINANCE, <Finance />) },
+      { path: 'admin', element: only(['Admin'], <Admin />) },
+      { path: 'admin/data-import', element: only(['Admin'], <DataImport />) },
       { path: 'profile', element: <Profile /> },
-      { path: 'mechanic/workplace', element: <MechanicWorkplace /> }
-    ],
-  },
+      { path: 'mechanic/workplace', element: only(['Mechanic'], <MechanicWorkplace />) },
+      { path: '*', element: <Navigate to="/" replace /> }
+    ]
+  }
 ]);

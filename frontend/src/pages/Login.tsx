@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import { Wrench } from 'lucide-react';
 import { toast } from 'sonner';
+import { SHOP } from '../lib/shop';
 
 export const Login = () => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
-  const [rememberMe, setRememberMe] = useState(false);
-  const [email, setEmail] = useState('');
+  const [rememberMe, setRememberMe] = useState(Boolean(localStorage.getItem('remembered-email')));
+  const [email, setEmail] = useState(localStorage.getItem('remembered-email') ?? '');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
@@ -40,13 +42,13 @@ export const Login = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (password.length < 6) {
-      toast.error('Пароль має містити мінімум 6 символів');
+    if (password.length < 8) {
+      toast.error('Пароль має містити щонайменше 8 символів');
       return;
     }
 
     if (password !== confirmPassword) {
-      toast.error('Паролі не співпадають');
+      toast.error('Паролі не збігаються');
       return;
     }
 
@@ -70,14 +72,14 @@ export const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8">
+      <div className="w-full max-w-md bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div className="text-center pt-8 pb-6 px-6">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-full mb-3">
-            <span className="text-2xl text-white font-bold">AS</span>
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900">Автосервіс</h1>
-          <p className="text-sm text-gray-500 mt-1">Інформаційна система автосервісу</p>
+          <span aria-hidden="true" className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-blue-600 text-white">
+            <Wrench className="h-6 w-6" />
+          </span>
+          <h1 className="text-2xl font-bold text-gray-900">{SHOP.name}</h1>
+          <p className="mt-1 text-gray-600">Запис на сервіс і стан вашого авто</p>
         </div>
 
         <div className="flex border-y border-gray-200 px-6">
@@ -113,7 +115,7 @@ export const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="client@test.com"
+                  placeholder="example@email.com"
                   required
                 />
               </div>
@@ -138,7 +140,7 @@ export const Login = () => {
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
-                  Запам'ятати мене
+                  Запамʼятати email
                 </label>
               </div>
 
@@ -153,13 +155,13 @@ export const Login = () => {
           ) : (
             <form onSubmit={handleRegister} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Ім'я користувача</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Імʼя та прізвище</label>
                 <input
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="ivan.petrenko"
+                  placeholder="Іван Петренко"
                   required
                 />
               </div>
